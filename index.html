@@ -1,0 +1,2425 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#131722">
+<title>채널 데스크 · 추세 매매 차트</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23131722'/%3E%3Cpath d='M5 24L27 8M5 28L27 12' stroke='%232962ff' stroke-width='2'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#131722; --panel:#1e222d; --panel2:#181c26; --line:#2a2e39; --line2:#363a45;
+  --text:#d1d4dc; --muted:#787b86; --muted2:#5d606b; --accent:#2962ff; --up:#26a69a; --down:#ef5350;
+  --hover:#2a2e39;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font:12px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  overscroll-behavior:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer;padding:0}
+input,select{outline:none}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-thumb{background:#363a45;border-radius:4px}
+::-webkit-scrollbar-track{background:transparent}
+.num{font-variant-numeric:tabular-nums}
+
+#app{height:100vh;height:100dvh;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;background:var(--bg)}
+
+/* ── top bar ───────────────────────────────────────────── */
+#topbar{display:flex;align-items:center;gap:6px;height:46px;padding:0 8px;background:var(--panel);
+  border-bottom:1px solid var(--line);position:relative;z-index:30}
+.brand{display:flex;align-items:center;gap:7px;padding:0 12px 0 2px;margin-right:2px;height:24px;border-right:1px solid var(--line)}
+.brand svg{width:17px;height:17px;color:#5b8cff;flex:0 0 auto}
+.brand b{font-size:10.5px;font-weight:600;letter-spacing:.16em;color:#8f96a3;white-space:nowrap}
+#symbolBtn{display:flex;align-items:center;gap:9px;padding:4px 8px;border-radius:3px;min-width:0}
+#symbolBtn:hover{background:var(--hover)}
+.symwrap{display:flex;flex-direction:column;gap:1px;min-width:0}
+.symline{display:flex;align-items:baseline;gap:6px;min-width:0}
+.sym{font-size:13.5px;font-weight:600;letter-spacing:.01em;white-space:nowrap}
+.chg{font-size:10.5px;font-weight:600;white-space:nowrap}
+.src{font-size:9.5px;color:var(--muted);white-space:nowrap;letter-spacing:.02em}
+.px{font-size:15px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--muted)}
+
+.seg{display:flex;height:26px;border:1px solid var(--line);border-radius:3px;overflow:hidden;flex:0 0 auto}
+.seg button{padding:0 9px;font-size:11px;font-weight:600;color:#8f96a3;height:100%;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button:hover{color:var(--text);background:#232734}
+.seg button.on{background:#2a2e39;color:#fff}
+.btn1{height:26px;padding:0 9px;border:1px solid var(--line);border-radius:3px;font-size:11px;font-weight:600;
+  color:#8f96a3;display:inline-flex;align-items:center;gap:5px;flex:0 0 auto}
+.btn1:hover{background:var(--hover);color:var(--text)}
+.btn1.on{background:rgba(41,98,255,.15);border-color:rgba(41,98,255,.55);color:#7ea2ff}
+.btn1 svg{width:13px;height:13px}
+.spacer{flex:1 1 auto;min-width:4px}
+.iconbtn{width:30px;height:28px;display:grid;place-items:center;border-radius:3px;color:#9aa0ab;position:relative}
+.iconbtn:hover{background:var(--hover);color:var(--text)}
+.iconbtn svg{width:17px;height:17px}
+.dot{position:absolute;right:4px;top:4px;width:6px;height:6px;border-radius:50%;background:var(--up);
+  box-shadow:0 0 0 2px var(--panel);display:none}
+.dot.on{display:block}
+
+/* ── options bar ───────────────────────────────────────── */
+#optbar{display:flex;align-items:center;gap:7px;height:35px;padding:0 9px;background:var(--panel2);
+  border-bottom:1px solid var(--line);overflow-x:auto;overflow-y:hidden;white-space:nowrap;z-index:20;scrollbar-width:none}
+#optbar::-webkit-scrollbar{display:none}
+.lbl{font-size:9.5px;color:#6a6f7b;letter-spacing:.08em;text-transform:uppercase;flex:0 0 auto}
+.vsep{width:1px;height:16px;background:var(--line);flex:0 0 auto;margin:0 2px}
+.swatches,.widths{display:flex;gap:4px;align-items:center;flex:0 0 auto}
+.sw{width:14px;height:14px;border-radius:50%;border:2px solid transparent;position:relative;flex:0 0 auto}
+.sw.on{border-color:#dfe3ea}
+.wbtn{width:22px;height:22px;display:grid;place-items:center;border-radius:2px;flex:0 0 auto}
+.wbtn:hover{background:var(--hover)}
+.wbtn i{display:block;width:13px;background:#c6cad3;border-radius:1px}
+.wbtn.on{background:#2a2e39}
+.wbtn.on i{background:#fff}
+.tg{height:24px;padding:0 8px;border-radius:3px;font-size:10.5px;font-weight:600;color:#8f96a3;
+  display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;border:1px solid transparent}
+.tg:hover{background:var(--hover);color:var(--text)}
+.tg.on{background:rgba(41,98,255,.15);color:#7ea2ff;border-color:rgba(41,98,255,.4)}
+.tg svg{width:13px;height:13px}
+.tg[disabled]{opacity:.35;cursor:default}
+.tg[disabled]:hover{background:none;color:#8f96a3}
+.selbox{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:#8f96a3;flex:0 0 auto}
+.selbox select{background:#232734;border:1px solid var(--line);border-radius:3px;height:24px;padding:0 4px;font-size:10.5px;color:#c6cad3}
+.hint{font-size:10px;color:var(--muted2);flex:0 0 auto;padding-left:4px}
+.hint b{color:#8f96a3;font-weight:600}
+
+/* ── main ──────────────────────────────────────────────── */
+main{display:flex;min-height:0;min-width:0;position:relative}
+#rail{width:44px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;
+  align-items:center;padding:5px 0 6px;gap:1px;z-index:15;flex:0 0 auto}
+.railbtn{width:32px;height:31px;display:grid;place-items:center;border-radius:3px;color:#9096a1;position:relative}
+.railbtn svg{width:17px;height:17px}
+.railbtn:hover{background:var(--hover);color:var(--text)}
+.railbtn.on{background:rgba(41,98,255,.16);color:#6f9bff}
+.railbtn.on:before{content:"";position:absolute;left:-6px;top:7px;bottom:7px;width:2px;border-radius:1px;background:var(--accent)}
+.railsep{width:20px;height:1px;background:var(--line);margin:5px 0;flex:0 0 auto}
+.railspacer{flex:1 1 auto}
+
+#chartArea{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg)}
+#chartWrap{position:relative;flex:1 1 auto;min-height:0;overflow:hidden}
+#chart{position:absolute;inset:0}
+#draw{position:absolute;inset:0;pointer-events:none;touch-action:none;z-index:3}
+#chartWrap.drawing{cursor:crosshair}
+#rsiWrap{flex:0 0 96px;position:relative;border-top:1px solid var(--line);background:var(--bg)}
+#rsiChart{position:absolute;inset:0}
+
+/* floating data error */
+.datapanel{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:min(400px,calc(100% - 30px));
+  background:#1b1f2a;border:1px solid var(--line2);border-radius:5px;padding:16px 16px 14px;z-index:8;
+  box-shadow:0 20px 46px rgba(0,0,0,.5);display:none}
+.datapanel.open{display:block}
+.datapanel h4{margin:0 0 4px;font-size:12.5px;font-weight:600}
+.datapanel p{margin:5px 0 0;font-size:11px;color:var(--muted);line-height:1.55}
+.datapanel .acts{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.datapanel code{background:#232734;border:1px solid var(--line);border-radius:2px;padding:1px 4px;font-size:10.5px;color:#b8c0cf}
+
+#statusbar{display:flex;align-items:center;gap:10px;height:23px;padding:0 10px;background:var(--panel);
+  border-top:1px solid var(--line);font-size:10px;color:var(--muted2);white-space:nowrap;overflow:hidden;z-index:20}
+#statusbar .sb{overflow:hidden;text-overflow:ellipsis}
+#statusbar b{color:#8f96a3;font-weight:500}
+#statusbar .ok{color:var(--up)} #statusbar .err{color:var(--down)}
+#statusbar .grow{flex:1 1 auto}
+
+/* ── modals ────────────────────────────────────────────── */
+.modal{position:fixed;inset:0;background:rgba(6,8,13,.62);display:none;z-index:120;
+  align-items:center;justify-content:center;padding:22px;backdrop-filter:blur(2px)}
+.modal.open{display:flex}
+.sheet{width:min(580px,100%);max-height:calc(100dvh - 44px);overflow:auto;background:var(--panel);
+  border:1px solid var(--line2);border-radius:6px;box-shadow:0 24px 60px rgba(0,0,0,.6);position:relative}
+.sheet-h{display:flex;align-items:flex-start;gap:10px;padding:15px 15px 11px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:2}
+.sheet-h h2{margin:0;font-size:13.5px;font-weight:600}
+.sheet-h p{margin:3px 0 0;font-size:10.5px;color:var(--muted)}
+.sheet-h .x{margin-left:auto}
+.sheet-b{padding:14px 15px 16px}
+.tabs{display:flex;gap:2px;padding:0 15px;border-bottom:1px solid var(--line);position:sticky;top:53px;background:var(--panel);z-index:2}
+.tabs button{padding:9px 10px 8px;font-size:11px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:var(--text);border-bottom-color:var(--accent)}
+.tab{display:none}
+.tab.on{display:block}
+.field{display:block;margin:0 0 11px}
+.field>span{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:10.5px;color:#9aa0ab;margin-bottom:4px}
+.field em{font-style:normal;color:var(--muted2);font-size:9.5px}
+.field input,.field select{width:100%;height:30px;background:#171b24;border:1px solid var(--line);border-radius:3px;padding:0 8px;font-size:11.5px;color:var(--text)}
+.field input:focus,.field select:focus{border-color:#3f5fa8}
+.field input::placeholder{color:#4e525d}
+.row{display:flex;gap:7px;flex-wrap:wrap;margin-top:4px}
+.btn{height:29px;padding:0 12px;border:1px solid var(--line2);border-radius:3px;background:#232734;font-size:11px;font-weight:600;color:#c6cad3}
+.btn:hover{background:#2b3040}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#3a70ff}
+.btn.danger{color:#e57373;border-color:#4a3436}
+.btn.danger:hover{background:#2c2226}
+.btn[disabled]{opacity:.4;cursor:default}
+.note{font-size:10px;color:var(--muted);line-height:1.6;margin:10px 0 0}
+.note b{color:#9aa0ab;font-weight:600}
+.mini{font-size:9.5px;color:var(--muted);margin:10px 0 0;white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#171b24;border:1px solid var(--line);border-radius:3px;padding:8px}
+pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9.5px;line-height:1.55;background:#12151d;
+  border:1px solid var(--line);border-radius:3px;padding:9px;overflow:auto;color:#9fbfa8;margin:8px 0 0}
+details summary{font-size:10.5px;color:#9aa0ab;cursor:pointer;margin-top:8px}
+.check{display:flex;align-items:center;gap:7px;font-size:11px;color:#c6cad3;margin:10px 0 12px;cursor:pointer}
+.check input{accent-color:var(--accent);width:14px;height:14px}
+.syncstate{font-size:10.5px;color:var(--muted);background:#171b24;border:1px solid var(--line);border-radius:3px;padding:8px 9px;margin-bottom:13px;line-height:1.5}
+.syncstate b{color:#c6cad3}
+.syncstate .on{color:var(--up)}
+.divider{height:1px;background:var(--line);margin:15px 0 13px}
+.sub{margin:2px 0 10px;padding:11px 11px 2px;background:#1a1e28;border:1px solid var(--line);border-radius:4px}
+.sub .field:last-child{margin-bottom:9px}
+
+/* symbol modal */
+#symSearch{width:100%;height:36px;background:#171b24;border:1px solid var(--line2);border-radius:4px;padding:0 11px;font-size:13px;color:var(--text)}
+.qlabel{font-size:9.5px;color:var(--muted2);letter-spacing:.1em;text-transform:uppercase;margin:16px 0 7px}
+.qlabel:first-of-type{margin-top:14px}
+.wlrow{display:flex;align-items:center;gap:9px;padding:8px 6px;border-bottom:1px solid #232734;cursor:pointer}
+.wlrow:hover{background:#232734}
+.wlrow:last-child{border-bottom:0}
+.wlrow .tk{font-size:12px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wlrow .nm{font-size:10px;color:var(--muted);margin-left:6px;font-weight:400}
+.wlrow .tag{margin-left:auto;font-size:9px;color:var(--muted2);border:1px solid var(--line);border-radius:2px;padding:1px 4px;flex:0 0 auto}
+.wlrow .rm{width:22px;height:22px;display:grid;place-items:center;color:#565a66;border-radius:2px;flex:0 0 auto}
+.wlrow .rm:hover{background:#333845;color:#e57373}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{height:25px;padding:0 8px;border:1px solid var(--line);border-radius:3px;font-size:10.5px;color:#b3b9c5;background:#1b1f29;display:inline-flex;align-items:center;gap:4px}
+.chip:hover{border-color:#45507a;color:#fff}
+.chip small{color:var(--muted2);font-size:9px}
+
+/* indicator popover */
+#indPop{position:fixed;display:none;z-index:110;width:216px;background:#1e222d;border:1px solid var(--line2);
+  border-radius:4px;box-shadow:0 16px 40px rgba(0,0,0,.55);padding:6px}
+#indPop.open{display:block}
+.pop-h{font-size:9.5px;color:var(--muted2);letter-spacing:.1em;text-transform:uppercase;padding:4px 7px 6px}
+.indrow{display:flex;align-items:center;gap:8px;padding:6px 7px;border-radius:3px;cursor:pointer;font-size:11px;color:#c6cad3}
+.indrow:hover{background:#2a2e39}
+.indrow input{accent-color:var(--accent);width:13px;height:13px;margin:0}
+.indrow i{width:9px;height:3px;border-radius:1px;flex:0 0 auto}
+
+/* toast */
+#toast{position:fixed;left:50%;bottom:34px;transform:translate(-50%,14px);background:#2a2e39;border:1px solid #3b4151;
+  color:#dfe3ea;font-size:11.5px;padding:8px 14px;border-radius:4px;z-index:200;opacity:0;pointer-events:none;
+  transition:opacity .16s,transform .16s;box-shadow:0 10px 30px rgba(0,0,0,.45);max-width:calc(100% - 40px);text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* fatal */
+#fatal{position:fixed;inset:0;background:#131722;z-index:500;display:none;align-items:center;justify-content:center;padding:24px}
+#fatal .box{max-width:420px;text-align:center}
+#fatal h1{font-size:15px;margin:0 0 8px}
+#fatal p{font-size:11.5px;color:var(--muted);line-height:1.6;margin:0 0 14px}
+
+@media (max-width:820px){
+  #topbar{height:auto;min-height:46px;padding:6px 8px;flex-wrap:wrap;row-gap:6px;gap:6px}
+  .brand{display:none}
+  #symbolBtn{order:1;flex:1 1 50%;min-width:0;flex-direction:column;align-items:flex-start;gap:0;padding:2px 4px}
+  #symbolBtn .src{display:none}
+  #symbolBtn .sym{font-size:13px}
+  #symbolBtn .chg{font-size:10px}
+  .px{font-size:15px;line-height:1.2}
+  #indBtn{order:2}
+  #syncBtn{order:3}
+  #settingsBtn{order:4}
+  #tfSeg{order:5}
+  #logBtn{order:6}
+  .spacer{display:none}
+  .seg{height:25px}
+  .seg button{padding:0 9px}
+  .btn1{height:25px}
+  #optbar .lbl{display:none}
+  main{flex-direction:column}
+  #rail{order:2;width:100%;height:52px;flex-direction:row;border-right:0;border-top:1px solid var(--line);
+    padding:0 2px;gap:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex:0 0 52px;justify-content:flex-start}
+  #rail::-webkit-scrollbar{display:none}
+  .railbtn{width:38px;height:46px;flex:0 0 auto;color:#a2a8b3}
+  .railbtn svg{width:18px;height:18px}
+  .railbtn.on:before{left:9px;right:9px;top:auto;bottom:3px;width:auto;height:2px}
+  .railsep{width:1px;height:20px;margin:0 3px}
+  .railspacer{display:none}
+  #chartArea{order:1}
+  #rsiWrap{flex-basis:76px}
+  #optbar{height:35px;padding:0 7px}
+  .hint{display:none}
+  #statusbar{height:21px;font-size:9.5px;padding:0 8px}
+  #statusbar .hidem{display:none}
+  #toast{bottom:calc(52px + 24px)}
+  .modal{padding:0;align-items:flex-end}
+  .sheet{width:100%;max-height:93dvh;border-radius:8px 8px 0 0}
+  .tabs{top:52px}
+  #indPop{left:8px!important;right:8px!important;bottom:calc(52px + 10px + env(safe-area-inset-bottom));top:auto!important;width:auto;
+    border-radius:6px;padding:8px}
+  .indrow{padding:9px 8px;font-size:12px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 18.5l18-13M3 21.5l18-13"/></svg>
+      <b>CHANNEL&nbsp;DESK</b>
+    </div>
+    <button id="symbolBtn" title="종목 바꾸기">
+      <span class="symwrap">
+        <span class="symline"><span class="sym" id="symName">BTCUSDT</span><span class="chg flat" id="chgTxt">—</span></span>
+        <span class="src" id="srcTxt">Binance</span>
+      </span>
+      <span class="px" id="pxTxt">—</span>
+    </button>
+    <div class="seg" id="tfSeg">
+      <button data-tf="1D" class="on">1D</button>
+      <button data-tf="1W">1W</button>
+    </div>
+    <button class="btn1 on" id="logBtn" title="로그 스케일 (L)">LOG</button>
+    <div class="spacer"></div>
+    <button class="btn1" id="indBtn" title="보조지표">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 8h8M16 8h4M4 16h4M12 16h8"/><circle cx="14" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></svg>
+      <span class="indlabel">지표</span>
+    </button>
+    <button class="iconbtn" id="syncBtn" title="동기화 · 설정">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7.6 18.4h9.1a3.7 3.7 0 0 0 .4-7.4A5.1 5.1 0 0 0 7 9.7a4.4 4.4 0 0 0 .6 8.7z"/></svg>
+      <span class="dot" id="syncDot"></span>
+    </button>
+    <button class="iconbtn" id="settingsBtn" title="설정">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 3.6v2M12 18.4v2M5 7.9l1.7 1M17.3 15.1l1.7 1M5 16.1l1.7-1M17.3 8.9l1.7-1"/></svg>
+    </button>
+  </header>
+
+  <div id="optbar">
+    <span class="lbl">색</span>
+    <div class="swatches" id="swatches"></div>
+    <span class="vsep"></span>
+    <span class="lbl">굵기</span>
+    <div class="widths" id="widths"></div>
+    <span class="vsep"></span>
+    <label class="selbox">연장
+      <select id="extendSel">
+        <option value="none">없음</option>
+        <option value="right" selected>오른쪽</option>
+        <option value="both">양쪽</option>
+      </select>
+    </label>
+    <span class="vsep"></span>
+    <button class="tg" id="magnetBtn" title="마그넷 (M)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 19v-7a6 6 0 0 1 12 0v7"/><path d="M6 15h4M14 15h4"/></svg>
+      마그넷
+    </button>
+    <span class="vsep"></span>
+    <button class="tg" id="undoBtn" title="되돌리기 (Ctrl+Z)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 7L5 11.5 9.5 16"/><path d="M5 11.5h8.5a5 5 0 0 1 0 10h-2"/></svg>
+      되돌리기
+    </button>
+    <button class="tg" id="delBtn" title="선택 삭제 (Delete)" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 7h14.4M9.6 7V4.9h4.8V7M7.2 7l.8 12.1h8l.8-12.1"/></svg>
+      삭제
+    </button>
+    <button class="tg" id="clearBtn" title="이 종목 작도 전체 지우기">전체 지우기</button>
+    <span class="hint" id="toolHint"></span>
+  </div>
+
+  <main>
+    <aside id="rail"></aside>
+    <div id="chartArea">
+      <div id="chartWrap">
+        <div id="chart"></div>
+        <canvas id="draw"></canvas>
+        <div class="datapanel" id="dataPanel">
+          <h4 id="dpTitle">데이터를 불러오지 못했습니다</h4>
+          <p id="dpBody"></p>
+          <div class="acts">
+            <button class="btn primary" id="dpRetry">다시 시도</button>
+            <button class="btn" id="dpProxy">프록시 설정</button>
+            <button class="btn" id="dpClose">닫기</button>
+          </div>
+        </div>
+      </div>
+      <div id="rsiWrap" hidden><div id="rsiChart"></div></div>
+    </div>
+  </main>
+
+  <footer id="statusbar">
+    <span class="sb" id="sbSource">—</span>
+    <span class="sb hidem" id="sbOhlc"></span>
+    <span class="grow"></span>
+    <span class="sb" id="sbHint"></span>
+    <span class="sb" id="sbSync"></span>
+  </footer>
+</div>
+
+<!-- 종목 -->
+<div class="modal" id="symModal">
+  <div class="sheet">
+    <div class="sheet-h">
+      <div><h2>종목</h2><p>티커를 입력하거나 관심종목에서 고르세요</p></div>
+      <button class="iconbtn x" data-close="symModal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="sheet-b">
+      <input id="symSearch" placeholder="BTCUSDT · QQQ · 005930.KS" autocomplete="off" spellcheck="false">
+      <div id="searchMsg" class="note" style="display:none"></div>
+      <div class="qlabel">관심종목</div>
+      <div id="watchlist"></div>
+      <div class="qlabel">빠른 추가 — 코인</div>
+      <div class="chips" id="quickCrypto"></div>
+      <div class="qlabel">빠른 추가 — 미국</div>
+      <div class="chips" id="quickUS"></div>
+      <div class="qlabel">빠른 추가 — 한국</div>
+      <div class="chips" id="quickKR"></div>
+      <p class="note">코인은 Binance 현물(USDT 마켓), 미국·한국 주식은 Yahoo Finance 심볼입니다. 한국은 <b>005930.KS</b>(코스피)·<b>091990.KQ</b>(코스닥) 형식, 지수는 <b>^KS11</b>·<b>^KQ11</b>입니다.</p>
+    </div>
+  </div>
+</div>
+
+<!-- 설정 -->
+<div class="modal" id="settingsModal">
+  <div class="sheet">
+    <div class="sheet-h">
+      <div><h2>설정</h2><p>작도·관심종목은 이 기기에 자동 저장됩니다</p></div>
+      <button class="iconbtn x" data-close="settingsModal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <nav class="tabs" id="setTabs">
+      <button class="on" data-tab="sync">동기화</button>
+      <button data-tab="data">데이터</button>
+      <button data-tab="backup">백업</button>
+    </nav>
+    <div class="sheet-b">
+      <section class="tab on" data-panel="sync">
+        <div class="syncstate" id="syncState">이 기기에만 저장 중</div>
+        <label class="field"><span>방식</span>
+          <select id="syncProvider">
+            <option value="none">사용 안 함</option>
+            <option value="gist">GitHub Gist</option>
+            <option value="supabase">Supabase</option>
+          </select>
+        </label>
+        <div class="sub" id="gistBox">
+          <label class="field"><span>Personal Access Token <em>gist 권한만</em></span>
+            <input id="gistToken" type="password" placeholder="ghp_…" autocomplete="off" spellcheck="false"></label>
+          <label class="field"><span>Gist ID <em>비워두면 새로 만듭니다</em></span>
+            <input id="gistId" placeholder="예: 4f1c9b8a…" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <div class="sub" id="supaBox" hidden>
+          <label class="field"><span>Project URL</span><input id="supaUrl" placeholder="https://xxxx.supabase.co" autocomplete="off" spellcheck="false"></label>
+          <label class="field"><span>Anon key</span><input id="supaKey" type="password" placeholder="eyJhbGci…" autocomplete="off" spellcheck="false"></label>
+          <label class="field"><span>동기화 키 <em>기기마다 같은 값</em></span><input id="supaId" placeholder="minkn-desk" autocomplete="off" spellcheck="false"></label>
+          <details><summary>테이블 SQL 보기</summary><pre id="supaSql"></pre></details>
+        </div>
+        <label class="check"><input type="checkbox" id="autoSync"> 바뀌면 자동으로 클라우드에 저장</label>
+        <div class="row">
+          <button class="btn primary" id="syncPull">클라우드에서 불러오기</button>
+          <button class="btn" id="syncPush">지금 저장</button>
+          <button class="btn" id="syncTest">연결 확인</button>
+        </div>
+        <p class="note">폰에서 그린 채널이 PC에도 그대로 보이게 하려면 두 기기에서 같은 Gist 또는 같은 Supabase 키를 연결하세요.
+        토큰은 이 브라우저에만 저장되고 클라우드 데이터에는 들어가지 않습니다. 자동 저장을 켜면 바뀔 때마다 올리고, 시작할 때 더 최신 내용을 받아옵니다(동시 편집 시 마지막 저장이 남습니다).</p>
+      </section>
+      <section class="tab" data-panel="data">
+        <label class="field"><span>주식 데이터 프록시 URL <em>권장</em></span>
+          <input id="proxyUrl" placeholder="https://yahoo-proxy.내이름.workers.dev" autocomplete="off" spellcheck="false"></label>
+        <p class="note">야후 파이낸스는 브라우저 직접 호출(CORS)을 막습니다. 동봉한 <b>yahoo-proxy-worker.js</b>를 Cloudflare Workers에 무료로 배포하고 그 주소를 위에 넣으면 미국·한국 주식이 안정적으로 열립니다. <code>{url}</code> 자리표시자도 지원합니다.</p>
+        <div class="row"><button class="btn" id="proxyTest">연결 테스트</button></div>
+        <div class="divider"></div>
+        <div class="row">
+          <button class="btn danger" id="clearSym">이 종목 작도 지우기</button>
+          <button class="btn danger" id="resetAll">전체 초기화</button>
+        </div>
+      </section>
+      <section class="tab" data-panel="backup">
+        <p class="note">작도·관심종목·설정을 JSON 한 파일로 보관합니다. 다른 기기로 옮길 때 쓰세요.</p>
+        <div class="row">
+          <button class="btn" id="exportBtn">내보내기</button>
+          <button class="btn" id="importBtn">가져오기</button>
+          <input type="file" id="importFile" accept="application/json,.json" hidden>
+        </div>
+        <pre class="mini" id="statLine">—</pre>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div id="indPop"><div class="pop-h">보조지표</div><div id="indList"></div></div>
+<div id="toast"></div>
+<div id="fatal"><div class="box">
+  <h1>차트를 열 수 없습니다</h1>
+  <p id="fatalMsg">차트 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.</p>
+  <button class="btn primary" onclick="location.reload()">새로고침</button>
+</div></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ════════════════ 기본값 / 상태 ════════════════ */
+var LWC_CDN = [
+  'https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js',
+  'https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js'
+];
+var LS_KEY = 'channeldesk.v1';
+var GIST_FILE = 'channeldesk-state.json';
+var SUPABASE_TABLE = 'channeldesk_state';
+var FONT = '-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+
+var COLORS = [
+  {hex:'#2962ff', name:'파랑'},
+  {hex:'#26a69a', name:'초록'},
+  {hex:'#ef5350', name:'빨강'},
+  {hex:'#f0b90b', name:'노랑'},
+  {hex:'#e8eaf0', name:'흰색'}
+];
+var QUICK = {
+  crypto:['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','BNBUSDT','DOGEUSDT'],
+  us:['QQQ','SPY','NVDA','TSLA','AAPL','MSFT','AMD','GOOGL'],
+  kr:['^KS11','^KQ11','005930.KS','000660.KS','035420.KS','005380.KS']
+};
+var NAMES = {
+  BTCUSDT:'비트코인', ETHUSDT:'이더리움', SOLUSDT:'솔라나', XRPUSDT:'리플', BNBUSDT:'BNB', DOGEUSDT:'도지코인',
+  QQQ:'나스닥100 ETF', SPY:'S&P500 ETF', NVDA:'엔비디아', TSLA:'테슬라', AAPL:'애플', MSFT:'마이크로소프트',
+  AMD:'AMD', GOOGL:'알파벳', '^KS11':'코스피', '^KQ11':'코스닥', '005930.KS':'삼성전자', '000660.KS':'SK하이닉스',
+  '035420.KS':'네이버', '005380.KS':'현대차'
+};
+
+var state = {
+  symbol:'BTCUSDT', tf:'1D', log:true,
+  dataSymbol:'',
+  tool:'cursor', color:'#2962ff', lineWidth:2, extend:'right', magnet:false,
+  selected:null, pending:[], pointer:null,
+  drawings:{}, watchlist:QUICK.crypto.slice(0,5).concat(['QQQ','NVDA','^KS11','005930.KS']),
+  indicators:{volume:true, ema20:false, ema50:true, ema100:false, ema200:false, sma20:false, sma60:false, bb:false, rsi:false},
+  settings:{proxy:'', sync:{provider:'none', gist:{token:'',id:''}, supabase:{url:'',key:'',id:'main'}, auto:true}},
+  data:[], byTime:new Map(), source:'', loading:false, error:'', precision:2, lastAt:0,
+  at:0, dirty:true
+};
+
+var chart=null, candle=null, volSeries=null, rsiChart=null, rsiSeries=null;
+var lineSeries = {};   // indicator key -> series | array
+var undoStack = [];
+var syncing = false;
+var lastSig = '';
+
+/* ════════════════ 유틸 ════════════════ */
+function $(s,el){ return (el||document).querySelector(s); }
+function $$(s,el){ return Array.prototype.slice.call((el||document).querySelectorAll(s)); }
+function clamp(v,a,b){ return Math.min(b, Math.max(a, v)); }
+function pad(n){ return n<10?'0'+n:''+n; }
+function uid(){ return 'd'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function isCrypto(sym){ return /USDT$|USDC$|BUSD$/.test(sym); }
+function withAlpha(hex,a){
+  var h=hex.replace('#','');
+  if(h.length===3) h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+  var r=parseInt(h.slice(0,2),16), g=parseInt(h.slice(2,4),16), b=parseInt(h.slice(4,6),16);
+  return 'rgba('+r+','+g+','+b+','+a+')';
+}
+function lum(hex){
+  var h=hex.replace('#','');
+  if(h.length===3) h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+  var r=parseInt(h.slice(0,2),16)/255,g=parseInt(h.slice(2,4),16)/255,b=parseInt(h.slice(4,6),16)/255;
+  return 0.2126*r+0.7152*g+0.0722*b;
+}
+function fmtPrice(p){
+  if(p===null||p===undefined||!isFinite(p)) return '—';
+  var d = state.precision;
+  try{ return Number(p).toLocaleString('ko-KR',{minimumFractionDigits:d,maximumFractionDigits:d}); }
+  catch(e){ return p.toFixed(d); }
+}
+function fmtVol(v){
+  if(!v && v!==0) return '—';
+  if(v>=1e9) return (v/1e9).toFixed(2)+'B';
+  if(v>=1e6) return (v/1e6).toFixed(2)+'M';
+  if(v>=1e3) return (v/1e3).toFixed(1)+'K';
+  return v.toFixed(0);
+}
+function fmtTime(ts){
+  var d=new Date(ts);
+  return pad(d.getHours())+':'+pad(d.getMinutes());
+}
+var toastTimer=null;
+function toast(msg){
+  var el=$('#toast'); el.textContent=msg; el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){ el.classList.remove('on'); }, 2400);
+}
+function debounce(fn,ms){
+  var t=null;
+  return function(){ var a=arguments, self=this; clearTimeout(t); t=setTimeout(function(){ fn.apply(self,a); },ms); };
+}
+
+/* ════════════════ 저장 ════════════════ */
+var saveDebounced = debounce(function(){ saveLocal(true); }, 350);
+var cloudDebounced = debounce(function(){ if(canSync() && state.settings.sync.auto) pushCloud(true); }, 2600);
+
+function saveLocal(touch){
+  if(touch) state.at = Date.now();
+  var payload = {
+    v:1, at:state.at,
+    symbol:state.symbol, tf:state.tf, log:state.log,
+    watchlist:state.watchlist, drawings:state.drawings, indicators:state.indicators,
+    settings: state.settings
+  };
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(payload)); }catch(e){ /* quota */ }
+  updateStatLine();
+}
+function queueSave(){ saveDebounced(); cloudDebounced(); }
+
+function loadLocal(){
+  try{
+    var raw = localStorage.getItem(LS_KEY);
+    if(!raw) return;
+    var o = JSON.parse(raw);
+    if(o.watchlist && o.watchlist.length) state.watchlist = o.watchlist;
+    if(o.drawings && typeof o.drawings === 'object') state.drawings = o.drawings;
+    if(o.indicators) for(var k in o.indicators) if(k in state.indicators) state.indicators[k]=!!o.indicators[k];
+    if(o.symbol) state.symbol = o.symbol;
+    if(o.tf==='1D'||o.tf==='1W') state.tf=o.tf;
+    if(typeof o.log==='boolean') state.log=o.log;
+    if(o.at) state.at=o.at;
+    if(o.settings){
+      if(typeof o.settings.proxy==='string') state.settings.proxy=o.settings.proxy;
+      var s=o.settings.sync;
+      if(s){
+        var d=state.settings.sync;
+        d.provider = s.provider||'none';
+        d.auto = s.auto!==false;
+        if(s.gist){ d.gist.token=s.gist.token||''; d.gist.id=s.gist.id||''; }
+        if(s.supabase){ d.supabase = s.supabase; }
+        if(s.supa && !s.supabase){ d.supabase = s.supa; }
+        if(!d.supabase) d.supabase = {url:'',key:'',id:'main'};
+        if(!d.supabase.id) d.supabase.id='main';
+      }
+    }
+    if(!state.settings.sync.supabase) state.settings.sync.supabase = {url:'',key:'',id:'main'};
+  }catch(e){ console.warn('[channeldesk] load failed', e); }
+}
+
+/* ════════════════ 동기화 ════════════════ */
+function syncCfg(){ return state.settings.sync; }
+function canSync(){ return syncCfg().provider==='gist'||syncCfg().provider==='supabase'; }
+function asPromise(fn){
+  try{ return Promise.resolve(fn()); }
+  catch(e){ return Promise.reject(e); }
+}
+
+function cloudPayload(){
+  return {
+    v:1, app:'channeldesk', at:state.at,
+    watchlist:state.watchlist, drawings:state.drawings, indicators:state.indicators
+  };
+}
+
+function applyCloud(p){
+  if(!p || typeof p!=='object') throw new Error('동기화 데이터 형식이 올바르지 않습니다');
+  if(p.drawings && typeof p.drawings==='object') state.drawings=p.drawings;
+  if(p.watchlist && p.watchlist.length) state.watchlist=p.watchlist;
+  if(p.indicators) for(var k in p.indicators) if(k in state.indicators) state.indicators[k]=!!p.indicators[k];
+  state.at = p.at? Number(p.at) : Date.now();
+  state.selected=null; state.pending=[]; undoStack=[];
+  saveLocal(false);
+  renderIndicators();
+  reanchor();
+  renderWatchlist(); renderHeader(); paint();
+}
+
+function proxyJoin(proxy, url){
+  if(proxy.indexOf('{url}')>=0) return proxy.replace('{url}', encodeURIComponent(url));
+  return proxy + (proxy.indexOf('?')>=0?'&':'?') + 'url=' + encodeURIComponent(url);
+}
+
+function ghHeaders(){
+  return {
+    'Accept':'application/vnd.github+json',
+    'Authorization':'Bearer '+syncCfg().gist.token,
+    'Content-Type':'application/json'
+  };
+}
+function gh(path, opts){
+  opts = opts||{};
+  opts.headers = Object.assign(ghHeaders(), opts.headers||{});
+  return fetch('https://api.github.com'+path, opts).then(function(r){
+    return r.text().then(function(t){
+      var j=null; try{ j=JSON.parse(t); }catch(e){}
+      if(!r.ok) throw new Error((j&&j.message)||('GitHub HTTP '+r.status));
+      return j;
+    });
+  });
+}
+function gistPull(){
+  var c=syncCfg();
+  if(!c.gist.token) throw new Error('GitHub 토큰이 필요합니다');
+  if(!c.gist.id) throw new Error('Gist ID가 필요합니다');
+  return gh('/gists/'+encodeURIComponent(c.gist.id)).then(function(g){
+    var f = g.files && (g.files[GIST_FILE] || g.files[Object.keys(g.files||{})[0]]);
+    if(!f) throw new Error('Gist에 동기화 파일이 없습니다');
+    var read = f.truncated && f.raw_url
+      ? fetch(f.raw_url).then(function(r){ return r.text(); })
+      : Promise.resolve(f.content);
+    return read.then(function(txt){
+      return {payload:JSON.parse(txt), at:Date.parse(g.updated_at)||0};
+    });
+  });
+}
+function gistPush(){
+  var c=syncCfg();
+  if(!c.gist.token) throw new Error('GitHub 토큰이 필요합니다');
+  var body = { files:{} };
+  body.files[GIST_FILE] = { content: JSON.stringify(cloudPayload(), null, 1) };
+  if(!c.gist.id){
+    body.description = 'ChannelDesk chart state';
+    body.public = false;
+    return gh('/gists',{method:'POST',body:JSON.stringify(body)}).then(function(g){
+      if(!g || !g.id) throw new Error('Gist 생성에 실패했습니다');
+      c.gist.id=g.id; saveLocal(false); syncUI();
+      return Date.parse(g.updated_at)||Date.now();
+    });
+  }
+  return gh('/gists/'+encodeURIComponent(c.gist.id),{method:'PATCH',body:JSON.stringify(body)})
+    .then(function(g){ return Date.parse(g.updated_at)||Date.now(); });
+}
+
+function supaInfo(){
+  var s = syncCfg().supabase;
+  if(!s || !s.url) throw new Error('Supabase URL이 필요합니다');
+  if(!s.key) throw new Error('Supabase anon key가 필요합니다');
+  return { base:String(s.url).replace(/\/+$/,''), key:s.key, row:(s.id||'main') };
+}
+function supaPull(){
+  var i=supaInfo();
+  var u=i.base+'/rest/v1/'+SUPABASE_TABLE+'?id=eq.'+encodeURIComponent(i.row)+'&select=*';
+  return fetch(u,{headers:{apikey:i.key,Authorization:'Bearer '+i.key}}).then(function(r){
+    return r.text().then(function(t){
+      if(!r.ok) throw new Error('Supabase HTTP '+r.status+(t?(' — '+t.slice(0,120)):''));
+      var rows=JSON.parse(t);
+      if(!Array.isArray(rows)||!rows.length) return {payload:null, at:0};
+      return {payload:rows[0].data, at:Date.parse(rows[0].updated_at)||0};
+    });
+  });
+}
+function supaPush(){
+  var i=supaInfo();
+  var body=[{id:i.row, data:cloudPayload(), updated_at:new Date().toISOString()}];
+  return fetch(i.base+'/rest/v1/'+SUPABASE_TABLE,{
+    method:'POST',
+    headers:{apikey:i.key,Authorization:'Bearer '+i.key,'Content-Type':'application/json',
+      Prefer:'resolution=merge-duplicates,return=minimal'},
+    body:JSON.stringify(body)
+  }).then(function(r){
+    if(!r.ok) return r.text().then(function(t){ throw new Error('Supabase HTTP '+r.status+(t?(' — '+t.slice(0,140)):'')); });
+    return Date.now();
+  });
+}
+
+function pullCloud(silent, onlyIfNewer){
+  if(!canSync()){ if(!silent) toast('동기화 방식을 먼저 선택하세요'); return Promise.resolve(null); }
+  var fn = syncCfg().provider==='gist' ? gistPull : supaPull;
+  return asPromise(fn).then(function(res){
+    if(!res || !res.payload){ if(!silent) toast('클라우드에 저장된 데이터가 없습니다'); syncUI(); return null; }
+    var remoteAt = Number(res.payload.at || res.at || 0);
+    if(onlyIfNewer && state.at && remoteAt && remoteAt < state.at){
+      return pushCloud(true).then(function(){ if(!silent) toast('이 기기 데이터가 더 최근이라 클라우드에 올렸습니다'); return res; });
+    }
+    applyCloud(res.payload);
+    var t=res.at||remoteAt||Date.now();
+    state.lastAt=t;
+    if(!silent) toast('클라우드에서 불러왔습니다');
+    syncUI(); paint();
+    return res;
+  }).catch(function(e){
+    if(!silent) toast('불러오기 실패 — '+e.message);
+    setSyncText('error', '불러오기 실패: '+e.message);
+    throw e;
+  });
+}
+function pushCloud(silent){
+  if(!canSync()){ if(!silent) toast('동기화 방식을 먼저 선택하세요'); return Promise.resolve(); }
+  if(syncing) return Promise.resolve();
+  syncing=true; syncUI();
+  var fn = syncCfg().provider==='gist' ? gistPush : supaPush;
+  return asPromise(fn).then(function(at){
+    state.lastAt = at || Date.now();
+    if(!silent) toast('클라우드에 저장했습니다');
+    syncUI();
+  }).catch(function(e){
+    if(!silent) toast('저장 실패 — '+e.message);
+    setSyncText('error','저장 실패: '+e.message);
+    throw e;
+  }).then(function(){ syncing=false; syncUI(); },
+          function(){ syncing=false; syncUI(); });
+}
+
+/* ════════════════ 차트 생성 ════════════════ */
+var el = {
+  chart:$('#chart'), wrap:$('#chartWrap'), cv:$('#draw'), rsiWrap:$('#rsiWrap'), rsi:$('#rsiChart'),
+  symBtn:$('#symbolBtn'), symName:$('#symName'), srcTxt:$('#srcTxt'), pxTxt:$('#pxTxt'), chgTxt:$('#chgTxt'),
+  logBtn:$('#logBtn'), indBtn:$('#indBtn'), syncBtn:$('#syncBtn'), syncDot:$('#syncDot'), settingsBtn:$('#settingsBtn'),
+  sbSource:$('#sbSource'), sbOhlc:$('#sbOhlc'), sbHint:$('#sbHint'), sbSync:$('#sbSync'),
+  rail:$('#rail'), optbar:$('#optbar'), toolHint:$('#toolHint'),
+  dataPanel:$('#dataPanel'), dpTitle:$('#dpTitle'), dpBody:$('#dpBody')
+};
+
+function isLog(){ return state.log; }
+var PS_LOG = 1, PS_NORMAL = 0;
+
+function createChart(){
+  chart = LightweightCharts.createChart(el.chart, {
+    width: el.chart.clientWidth||600,
+    height: el.chart.clientHeight||400,
+    layout:{ background:{type:'solid', color:'#131722'}, textColor:'#9aa0ab', fontSize:11,
+      fontFamily:FONT, attributionLogo:false },
+    grid:{ vertLines:{color:'rgba(42,46,57,0.5)'}, horzLines:{color:'rgba(42,46,57,0.5)'} },
+    crosshair:{
+      mode:0,
+      vertLine:{color:'#4c525e', width:1, style:2, labelBackgroundColor:'#363a45'},
+      horzLine:{color:'#4c525e', width:1, style:2, labelBackgroundColor:'#363a45'}
+    },
+    rightPriceScale:{
+      borderColor:'#2a2e39', entireTextOnly:true,
+      scaleMargins:{top:0.08, bottom:0.24},
+      mode: isLog()?PS_LOG:PS_NORMAL
+    },
+    timeScale:{
+      borderColor:'#2a2e39', timeVisible:false, secondsVisible:false,
+      rightOffset:6, barSpacing:7, minBarSpacing:1.5, fixLeftEdge:false,
+      lockVisibleTimeRangeOnResize:true,
+      tickMarkFormatter:function(t, type){
+        var d=new Date(t*1000);
+        if(type===0) return String(d.getUTCFullYear());
+        if(type===1) return (d.getUTCMonth()+1)+'월';
+        if(type===2){
+          var bs = chart? chart.timeScale().options().barSpacing : 8;
+          return bs>11 ? String(d.getUTCDate()) : '';
+        }
+        return pad(d.getUTCHours())+':'+pad(d.getUTCMinutes());
+      }
+    },
+    localization:{ locale:'ko-KR', dateFormat:'yyyy-MM-dd', priceFormatter:function(p){ return fmtPrice(p); } },
+    handleScroll:{ mouseWheel:true, pressedMouseMove:true, horzTouchDrag:true, vertTouchDrag:false },
+    handleScale:{ axisPressedMouseMove:true, mouseWheel:true, pinch:true },
+    kineticScroll:{ touch:true, mouse:false }
+  });
+
+  candle = chart.addCandlestickSeries({
+    upColor:'#26a69a', downColor:'#ef5350', borderVisible:false,
+    wickUpColor:'#26a69a', wickDownColor:'#ef5350',
+    priceLineVisible:false, lastValueVisible:true,
+    priceFormat:{type:'price', precision:2, minMove:0.01}
+  });
+
+  volSeries = chart.addHistogramSeries({
+    priceScaleId:'vol', priceFormat:{type:'volume'},
+    lastValueVisible:false, priceLineVisible:false, crosshairMarkerVisible:false
+  });
+  chart.priceScale('vol').applyOptions({ scaleMargins:{top:0.80,bottom:0}, visible:false });
+
+  chart.timeScale().subscribeVisibleLogicalRangeChange(function(){ state.dirty=true; });
+  chart.subscribeCrosshairMove(onCrosshair);
+
+  var ro = new ResizeObserver(function(){ resizeCharts(); state.dirty=true; });
+  ro.observe(el.wrap);
+  resizeCharts();
+  requestAnimationFrame(loop);
+}
+
+function resizeCharts(){
+  if(!chart) return;
+  var w = el.chart.clientWidth, h = el.chart.clientHeight;
+  if(w>0 && h>0) chart.applyOptions({width:w, height:h});
+  if(rsiChart){
+    var rw = el.rsi.clientWidth, rh = el.rsi.clientHeight;
+    if(rw>0 && rh>0) rsiChart.applyOptions({width:rw, height:rh});
+  }
+  sizeCanvas();
+}
+
+function sizeCanvas(){
+  var dpr = Math.min(window.devicePixelRatio||1, 2);
+  var w = Math.round(el.wrap.clientWidth), h = Math.round(el.wrap.clientHeight);
+  if(el.cv.width !== Math.round(w*dpr) || el.cv.height !== Math.round(h*dpr)){
+    el.cv.width = Math.round(w*dpr); el.cv.height = Math.round(h*dpr);
+    el.cv.style.width = w+'px'; el.cv.style.height = h+'px';
+  }
+}
+
+/* ════════════════ 데이터 ════════════════ */
+function fetchJSON(url, timeout){
+  var ctl = new AbortController();
+  var t = setTimeout(function(){ ctl.abort(); }, timeout||16000);
+  return fetch(url, {signal:ctl.signal, cache:'no-store'}).then(function(r){
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return r.json();
+  }).then(function(j){ clearTimeout(t); return j; },
+          function(e){ clearTimeout(t); throw e; });
+}
+
+function parseBinance(rows){
+  var out=[];
+  for(var i=0;i<rows.length;i++){
+    var r=rows[i];
+    var o=+r[1], h=+r[2], l=+r[3], c=+r[4];
+    if(!isFinite(o)||!isFinite(c)) continue;
+    out.push({ time: Math.floor(r[0]/1000), open:o, high:h, low:l, close:c, volume:+r[5]||0 });
+  }
+  return out;
+}
+
+var binanceMemo = {};
+function loadCrypto(sym, tf){
+  var iv = tf==='1W'?'1w':'1d';
+  var key = sym+'|'+iv;
+  if(binanceMemo[key] && Date.now()-binanceMemo[key].at < 45000) return Promise.resolve(binanceMemo[key]);
+  var bases = ['https://data-api.binance.vision','https://api.binance.com'];
+  var i=0;
+  function next(){
+    if(i>=bases.length) return Promise.reject(new Error('Binance 응답 없음 (지역 제한 또는 네트워크)'));
+    var base=bases[i++];
+    var url = base+'/api/v3/klines?symbol='+encodeURIComponent(sym)+'&interval='+iv+'&limit=1000';
+    return fetchJSON(url, 14000).then(function(j){
+      if(!Array.isArray(j)) throw new Error((j&&j.msg)||'Binance 형식 오류');
+      if(!j.length) throw new Error('데이터가 없습니다');
+      var res = { candles: parseBinance(j), source:'Binance', symbol:sym };
+      binanceMemo[key] = {at:Date.now(), res:res};
+      return res;
+    }).catch(function(){ return next(); });
+  }
+  return next();
+}
+
+function yahooURL(sym){
+  return 'https://query2.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(sym)
+    + '?interval=1d&range=10y&includePrePost=false&events=div%2Csplits';
+}
+
+function parseYahoo(j, sym){
+  var r = j && j.chart && j.chart.result && j.chart.result[0];
+  if(!r) throw new Error('Yahoo 응답 형식 오류');
+  var ts = r.timestamp || [];
+  var q = (r.indicators && r.indicators.quote && r.indicators.quote[0]) || {};
+  var off = (r.meta && r.meta.gmtoffset) || 0;
+  var out=[], seen={};
+  for(var i=0;i<ts.length;i++){
+    var o=q.open&&q.open[i], h=q.high&&q.high[i], l=q.low&&q.low[i], c=q.close&&q.close[i];
+    if(typeof o!=='number'||typeof c!=='number'||!isFinite(o)||!isFinite(c)) continue;
+    var day = Math.floor((ts[i]+off)/86400)*86400;
+    if(seen[day]) continue;
+    seen[day]=1;
+    out.push({ time:day, open:o, high:(isFinite(h)?h:o), low:(isFinite(l)?l:o), close:c, volume:q.volume&&q.volume[i]||0 });
+  }
+  out.sort(function(a,b){ return a.time-b.time; });
+  return out;
+}
+
+function weeklyFromDaily(daily){
+  var out=[], cur=null, key=null;
+  for(var i=0;i<daily.length;i++){
+    var b=daily[i];
+    var d=new Date(b.time*1000);
+    var dow=(d.getUTCDay()+6)%7;               // 월=0
+    var monday=b.time - dow*86400;
+    if(monday!==key){
+      if(cur) out.push(cur);
+      key=monday;
+      cur={time:monday, open:b.open, high:b.high, low:b.low, close:b.close, volume:b.volume||0};
+    }else{
+      cur.high=Math.max(cur.high,b.high);
+      cur.low=Math.min(cur.low,b.low);
+      cur.close=b.close;
+      cur.volume=(cur.volume||0)+(b.volume||0);
+    }
+  }
+  if(cur) out.push(cur);
+  return out;
+}
+
+function loadYahoo(sym, tf){
+  var url = yahooURL(sym);
+  var attempts = [];
+  if(state.settings.proxy){
+    attempts.push({label:'커스텀 프록시', url:proxyJoin(state.settings.proxy, url)});
+  }
+  attempts.push({label:'프록시 A', url:'https://api.allorigins.win/raw?url='+encodeURIComponent(url)});
+  attempts.push({label:'프록시 B', url:'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(url)});
+  attempts.push({label:'프록시 C', url:'https://api.cors.lol/?url='+encodeURIComponent(url)});
+  attempts.push({label:'직접 호출', url:url});
+  // 지난번 성공한 경로를 먼저 시도
+  var hint = state.settings.proxyHint;
+  if(hint){
+    attempts.sort(function(a,b){
+      if(a.label==='커스텀 프록시') return -1;
+      if(b.label==='커스텀 프록시') return 1;
+      return (b.label===hint?1:0)-(a.label===hint?1:0);
+    });
+  }
+
+  var lastErr = null, idx=0;
+  function next(){
+    if(idx>=attempts.length) return Promise.reject(lastErr||new Error('Yahoo 데이터를 불러오지 못했습니다'));
+    var a=attempts[idx++];
+    return fetchJSON(a.url, 12000).then(function(j){
+      var daily = parseYahoo(j, sym);
+      if(!daily.length) throw new Error('빈 응답');
+      if(state.settings.proxyHint!==a.label){ state.settings.proxyHint=a.label; }
+      var candles = tf==='1W' ? weeklyFromDaily(daily) : daily;
+      return { candles:candles, source:'Yahoo · '+a.label, symbol:sym, proxied:a.label!=='직접 호출' };
+    }).catch(function(e){ lastErr=e; return next(); });
+  }
+  return next();
+}
+
+var dataCache = {};
+function loadSymbol(sym, opts){
+  opts = opts||{};
+  sym = String(sym||'').trim().toUpperCase();
+  if(!sym) return;
+  var prevSym = state.dataSymbol || '';
+  state.symbol = sym;
+  state.loading = true;
+  hideDataError();
+  if(chart && sym!==prevSym){
+    clearChartData();
+    state.selected=null;
+    renderHeader(); paint();
+  }
+  updateSourceLine('불러오는 중…');
+  setStatusHint('불러오는 중…');
+
+  var tf = state.tf;
+  var cached = dataCache[sym+'|'+tf];
+  var p;
+  if(cached && !opts.force && Date.now()-cached.at < 60000){
+    p = Promise.resolve(cached.res);
+  }else if(isCrypto(sym)){
+    p = loadCrypto(sym, tf);
+  }else{
+    p = loadYahoo(sym, tf);
+  }
+
+  return p.then(function(res){
+    if(state.symbol !== sym) return;   // 더 최근 요청이 있으면 무시
+    if(!res || !res.candles || !res.candles.length) throw new Error('데이터가 비어 있습니다');
+    dataCache[sym+'|'+tf] = {at:Date.now(), res:res};
+    state.loading=false;
+    state.error='';
+    applyData(res, opts);
+    if(opts.after) opts.after();
+    renderHeader(); updateSourceLine(state.source);
+    setStatusHint('');
+    state.dirty=true;
+    syncUI();
+  }).catch(function(e){
+    state.loading=false;
+    state.error = (e && e.message) || '알 수 없는 오류';
+    showDataError(sym, state.error, isCrypto(sym));
+    updateSourceLine();
+    setStatusHint('불러오기 실패');
+    renderHeader();
+  });
+}
+
+function applyData(res, opts){
+  opts = opts||{};
+  var candles = res.candles;
+  state.data = candles;
+  state.dataSymbol = state.symbol;
+  state.byTime = new Map();
+  for(var i=0;i<candles.length;i++) state.byTime.set(candles[i].time, candles[i]);
+  state.source = res.source;
+
+  var last = candles[candles.length-1];
+  var ints = candles.slice(-80).every(function(c){ return Math.abs(c.close-Math.round(c.close))<1e-9; });
+  var p = ints && Math.abs(last.close)>=100 ? 0 : decidePrecision(last.close);
+  state.precision = p;
+  candle.applyOptions({ priceFormat:{ type:'price', precision:p, minMove:Math.pow(10,-p) } });
+
+  var prevRange = null;
+  try{ prevRange = chart.timeScale().getVisibleLogicalRange(); }catch(e){}
+
+  candle.setData(candles);
+  var voldata = candles.map(function(c){
+    return { time:c.time, value:c.volume||0,
+      color: c.close>=c.open ? 'rgba(38,166,154,0.45)' : 'rgba(239,83,80,0.42)' };
+  });
+  volSeries.setData(voldata);
+
+  renderIndicators();
+  reanchor();
+
+  var n = candles.length;
+  if(opts.keepView && prevRange && opts.sameSymbol){
+    try{ chart.timeScale().setVisibleLogicalRange(prevRange); }catch(e){}
+  }else{
+    var width = Math.max(60, Math.round(el.wrap.clientWidth/8));
+    var span = Math.min(n, Math.max(80, width));
+    try{ chart.timeScale().setVisibleLogicalRange({from:n-span, to:n+5}); }catch(e){}
+  }
+  if(rsiChart){ try{ rsiChart.timeScale().setVisibleLogicalRange(chart.timeScale().getVisibleLogicalRange()); }catch(e){} }
+  state.precision = p;
+  renderHeader();
+  paint();
+}
+
+function clearChartData(){
+  state.data=[]; state.byTime=new Map(); state.source='';
+  try{ candle.setData([]); volSeries.setData([]); }catch(e){}
+  Object.keys(lineSeries).forEach(function(k){ removeIndicator(k); });
+  if(rsiSeries){ try{ rsiSeries.setData([]); }catch(e){} }
+}
+
+function decidePrecision(price){
+  var a=Math.abs(price||0);
+  if(a>=1) return 2;
+  if(a>=0.1) return 4;
+  if(a>=0.01) return 5;
+  return 8;
+}
+
+/* ════════════════ 지표 ════════════════ */
+var IND_DEF = {
+  volume:{label:'거래량', color:'#5d6b82'},
+  ema20:{label:'EMA 20', color:'#f0b90b'},
+  ema50:{label:'EMA 50', color:'#4fc3f7'},
+  ema100:{label:'EMA 100', color:'#ff8a65'},
+  ema200:{label:'EMA 200', color:'#b388ff'},
+  sma20:{label:'SMA 20', color:'#9ccc65'},
+  sma60:{label:'SMA 60', color:'#80cbc4'},
+  bb:{label:'볼린저 20 · 2', color:'#8e9dff'},
+  rsi:{label:'RSI 14', color:'#b388ff'}
+};
+
+function calcSMA(data, period){
+  var out=[], sum=0;
+  for(var i=0;i<data.length;i++){
+    sum += data[i].close;
+    if(i>=period) sum -= data[i-period].close;
+    if(i>=period-1) out.push({time:data[i].time, value:sum/period});
+  }
+  return out;
+}
+function calcEMA(data, period){
+  var out=[], k=2/(period+1), sum=0, prev=null;
+  for(var i=0;i<data.length;i++){
+    if(i<period-1){ sum+=data[i].close; continue; }
+    if(i===period-1){ sum+=data[i].close; prev=sum/period; out.push({time:data[i].time,value:prev}); continue; }
+    prev = data[i].close*k + prev*(1-k);
+    out.push({time:data[i].time, value:prev});
+  }
+  return out;
+}
+function calcRSI(data, period){
+  var out=[];
+  if(data.length<=period) return out;
+  var gain=0, loss=0, i;
+  for(i=1;i<=period;i++){
+    var ch=data[i].close-data[i-1].close;
+    if(ch>=0) gain+=ch; else loss-=ch;
+  }
+  var ag=gain/period, al=loss/period;
+  out.push({time:data[i].time, value: al===0?100:(100-100/(1+ag/al))});
+  for(;i<data.length;i++){
+    var c=data[i].close-data[i-1].close;
+    var g=c>0?c:0, l=c<0?-c:0;
+    ag=(ag*(period-1)+g)/period;
+    al=(al*(period-1)+l)/period;
+    out.push({time:data[i].time, value: al===0?100:(100-100/(1+ag/al))});
+  }
+  return out;
+}
+function calcBB(data, period, mult){
+  var mid=calcSMA(data,period), up=[], lo=[];
+  var idx=0;
+  for(var i=0;i<data.length && idx<mid.length;i++){
+    if(i<period-1) continue;
+    var mean=mid[idx].value, s2=0;
+    for(var j=i-period+1;j<=i;j++){ var d=data[j].close-mean; s2+=d*d; }
+    var sd=Math.sqrt(s2/period);
+    up.push({time:data[i].time, value:mean+mult*sd});
+    lo.push({time:data[i].time, value:mean-mult*sd});
+    idx++;
+  }
+  return {mid:mid, up:up, lo:lo};
+}
+
+function removeIndicator(key){
+  var s = lineSeries[key];
+  if(!s) return;
+  if(Array.isArray(s)) s.forEach(function(x){ try{ chart.removeSeries(x); }catch(e){} });
+  else { try{ chart.removeSeries(s); }catch(e){} }
+  delete lineSeries[key];
+}
+
+function lineOpts(color, width){
+  return { color:color, lineWidth:width||1, priceLineVisible:false, lastValueVisible:false,
+    crosshairMarkerVisible:false, lastPriceAnimation:0 };
+}
+
+function renderIndicators(){
+  if(!chart || !state.data.length) return;
+  var data = state.data;
+
+  // volume
+  if(state.indicators.volume){ volSeries.applyOptions({visible:true}); }
+  else { volSeries.applyOptions({visible:false}); }
+
+  var defs = [
+    ['ema20', function(){ return calcEMA(data,20); }],
+    ['ema50', function(){ return calcEMA(data,50); }],
+    ['ema100', function(){ return calcEMA(data,100); }],
+    ['ema200', function(){ return calcEMA(data,200); }],
+    ['sma20', function(){ return calcSMA(data,20); }],
+    ['sma60', function(){ return calcSMA(data,60); }]
+  ];
+  defs.forEach(function(d){
+    var key=d[0];
+    if(state.indicators[key]){
+      if(!lineSeries[key]){
+        lineSeries[key] = chart.addLineSeries(lineOpts(IND_DEF[key].color, 1));
+      }
+      lineSeries[key].setData(d[1]());
+    }else if(lineSeries[key]){
+      removeIndicator(key);
+    }
+  });
+
+  // 볼린저
+  if(state.indicators.bb){
+    if(!lineSeries.bb){
+      lineSeries.bb = [
+        chart.addLineSeries(lineOpts(IND_DEF.bb.color,1)),
+        chart.addLineSeries(lineOpts(withAlpha(IND_DEF.bb.color,0.55),1,2)),
+        chart.addLineSeries(lineOpts(IND_DEF.bb.color,1))
+      ];
+    }
+    var bb=calcBB(data,20,2);
+    lineSeries.bb[0].setData(bb.up);
+    lineSeries.bb[1].setData(bb.mid);
+    lineSeries.bb[2].setData(bb.lo);
+  }else if(lineSeries.bb){
+    removeIndicator('bb');
+  }
+
+  // RSI
+  if(state.indicators.rsi){
+    ensureRsiChart();
+    el.rsiWrap.hidden=false;
+    rsiSeries.setData(calcRSI(data,14));
+    resizeCharts();
+  }else{
+    el.rsiWrap.hidden=true;
+    resizeCharts();
+  }
+}
+
+function ensureRsiChart(){
+  if(rsiChart) return;
+  el.rsiWrap.hidden=false;
+  rsiChart = LightweightCharts.createChart(el.rsi, {
+    width: el.rsi.clientWidth||600, height: el.rsi.clientHeight||90,
+    layout:{ background:{type:'solid',color:'#131722'}, textColor:'#6f7684', fontSize:9, fontFamily:FONT, attributionLogo:false },
+    grid:{ vertLines:{color:'rgba(42,46,57,0.45)'}, horzLines:{color:'rgba(42,46,57,0.45)'} },
+    rightPriceScale:{ borderColor:'#2a2e39', scaleMargins:{top:0.12,bottom:0.12}, entireTextOnly:true },
+    timeScale:{ visible:false, borderVisible:false },
+    crosshair:{ mode:0, vertLine:{color:'#4c525e',style:2,labelVisible:false}, horzLine:{color:'#4c525e',style:2,labelVisible:false} },
+    handleScroll:false, handleScale:false
+  });
+  rsiSeries = rsiChart.addLineSeries({ color:'#b388ff', lineWidth:1, priceLineVisible:false, lastValueVisible:true,
+    crosshairMarkerVisible:false, priceFormat:{type:'price',precision:0,minMove:1} });
+  rsiSeries.createPriceLine({price:70,color:'rgba(120,123,134,0.55)',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''});
+  rsiSeries.createPriceLine({price:30,color:'rgba(120,123,134,0.55)',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''});
+  if(state.data.length) rsiSeries.setData(calcRSI(state.data,14));
+
+  var lock=false;
+  chart.timeScale().subscribeVisibleLogicalRangeChange(function(r){
+    if(!r || !rsiChart || lock) return;
+    lock=true;
+    try{ rsiChart.timeScale().setVisibleLogicalRange(r); }catch(e){}
+    lock=false;
+  });
+  rsiChart.timeScale().subscribeVisibleLogicalRangeChange(function(r){
+    if(!r || !chart || lock) return;
+    lock=true;
+    try{ chart.timeScale().setVisibleLogicalRange(r); }catch(e){}
+    lock=false;
+  });
+}
+
+/* ════════════════ 그리기 좌표 ════════════════ */
+function paneSize(){
+  var w = el.chart.clientWidth, h = el.chart.clientHeight;
+  var pw = w - (chart ? chart.priceScale('right').width() : 60);
+  var ph = h - (chart ? chart.timeScale().height() : 28);
+  return { w: Math.max(1,pw), h: Math.max(1,ph) };
+}
+function xToLogical(x){ var v=chart.timeScale().coordinateToLogical(x); return v===null?null:v; }
+/* v4.2 의 logicalToCoordinate 는 정수 인덱스만 지원하므로 소수는 인접 봉 좌표로 보간한다 */
+function logicalToX(lg){
+  if(typeof lg!=='number' || !isFinite(lg)) return null;
+  var i0=Math.floor(lg), f=lg-i0;
+  var x0=chart.timeScale().logicalToCoordinate(i0);
+  if(x0===null) return null;
+  if(Math.abs(f)<1e-7) return x0;
+  var x1=chart.timeScale().logicalToCoordinate(i0+1);
+  if(x1===null) return null;
+  return x0 + (x1-x0)*f;
+}
+function priceToY(p){ var v=candle.priceToCoordinate(p); return v===null?null:v; }
+function yToPrice(y){ var v=candle.coordinateToPrice(y); return v===null?null:v; }
+
+function stepSeconds(){
+  var d=state.data;
+  if(d.length>2) return Math.max(3600, Math.round((d[d.length-1].time-d[d.length-2].time)));
+  return state.tf==='1W'? 604800 : 86400;
+}
+function logicalToTime(lg){
+  var d=state.data, n=d.length;
+  if(!n) return null;
+  if(lg<=0) return d[0].time + lg*stepSeconds();
+  if(lg>=n-1) return d[n-1].time + (lg-(n-1))*stepSeconds();
+  var i=Math.floor(lg), f=lg-i;
+  return d[i].time + f*(d[i+1].time-d[i].time);
+}
+function timeToLogical(t){
+  var d=state.data, n=d.length;
+  if(!n) return 0;
+  if(t<=d[0].time) return (t-d[0].time)/stepSeconds();
+  if(t>=d[n-1].time) return (n-1)+(t-d[n-1].time)/stepSeconds();
+  var lo=0, hi=n-1;
+  while(hi-lo>1){ var mid=(lo+hi)>>1; if(d[mid].time<=t) lo=mid; else hi=mid; }
+  var span=d[hi].time-d[lo].time || stepSeconds();
+  return lo + (t-d[lo].time)/span;
+}
+function reanchor(){
+  if(!state.data.length) return;
+  var list = drawList();
+  for(var i=0;i<list.length;i++){
+    var pts=list[i].points||[];
+    for(var j=0;j<pts.length;j++){
+      if(typeof pts[j].time==='number') pts[j].logical = timeToLogical(pts[j].time);
+    }
+  }
+}
+
+/* ════════════════ 작도 ════════════════ */
+var NEED = { trend:2, ray:2, hline:1, hray:1, channel:3 };
+
+function drawList(sym){ return state.drawings[sym||state.symbol] || []; }
+function ensureDrawList(){ if(!state.drawings[state.symbol]) state.drawings[state.symbol]=[]; return state.drawings[state.symbol]; }
+
+function pointAt(x,y){
+  if(!state.data.length) return null;
+  var lg = xToLogical(x);
+  if(lg===null) return null;
+  if(state.magnet){
+    var i = clamp(Math.round(lg), 0, state.data.length-1);
+    var bar = state.data[i];
+    var cands = [bar.open, bar.high, bar.low, bar.close];
+    var best=null;
+    for(var k=0;k<cands.length;k++){
+      var yy = priceToY(cands[k]);
+      if(yy===null) continue;
+      var dd = Math.abs(yy-y);
+      if(!best || dd<best.dd) best={dd:dd, y:yy, price:cands[k]};
+    }
+    if(best){
+      var sx = logicalToX(i);
+      return { logical:i, price:best.price, time:logicalToTime(i), sx:(sx===null?x:sx), sy:best.y };
+    }
+  }
+  var price = yToPrice(y);
+  if(price===null) return null;
+  return { logical:lg, price:price, time:logicalToTime(lg), sx:x, sy:y };
+}
+
+function screenOf(pt){
+  var x = (typeof pt.logical==='number') ? logicalToX(pt.logical) : null;
+  if(x===null && typeof pt.time==='number'){ try{ x = chart.timeScale().timeToCoordinate(pt.time); }catch(e){} }
+  if(x===null) return null;
+  var y = priceToY(pt.price);
+  if(y===null) return null;
+  return {x:x, y:y};
+}
+
+function extendSeg(a,b,mode,pw){
+  var x1=a.x, y1=a.y, x2=b.x, y2=b.y;
+  var dx=x2-x1, dy=y2-y1;
+  if(mode==='none' || Math.abs(dx)<0.0001) return [a,b];
+  var tL = (0-x1)/dx, tR = (pw-x1)/dx;
+  var tmin = Math.min(tL,tR), tmax = Math.max(tL,tR);
+  var A = mode==='both' ? {x:x1+dx*tmin, y:y1+dy*tmin} : a;
+  var B = {x:x1+dx*tmax, y:y1+dy*tmax};
+  return [A,B];
+}
+function rayEnd(a,b,pw){
+  var dx=b.x-a.x, dy=b.y-a.y;
+  if(Math.abs(dx)<0.0001) return {x:a.x, y: dy>=0? 1e5 : -1e5};
+  var t = dx>0 ? (pw-a.x)/dx : (0-a.x)/dx;
+  if(t<1) t=1;
+  return {x:a.x+dx*t, y:a.y+dy*t};
+}
+
+function geomOf(d,P){
+  var pts=[], i;
+  for(i=0;i<d.points.length;i++){
+    var s=screenOf(d.points[i]);
+    if(!s) return null;
+    pts.push(s);
+  }
+  var type = (d.type==='channel' && pts.length<3) ? 'trend' : d.type;
+  var out={segs:[], poly:null, pts:pts, type:type, color:d.color, width:d.width||1.5, dashes:null};
+  switch(type){
+    case 'hline':
+      out.segs.push([{x:0,y:pts[0].y},{x:P.w,y:pts[0].y}]);
+      out.labels=[{y:pts[0].y, price:d.points[0].price}];
+      break;
+    case 'hray':
+      out.segs.push([{x:pts[0].x,y:pts[0].y},{x:P.w,y:pts[0].y}]);
+      out.labels=[{y:pts[0].y, price:d.points[0].price}];
+      break;
+    case 'trend':
+      out.segs.push(extendSeg(pts[0],pts[1],d.extend||'none',P.w));
+      break;
+    case 'ray':
+      out.segs.push([pts[0], rayEnd(pts[0],pts[1],P.w)]);
+      break;
+    case 'channel': {
+      var dy = (Math.abs(pts[1].x-pts[0].x)<0.5)
+        ? pts[2].y-pts[0].y
+        : pts[2].y - (pts[0].y + (pts[1].y-pts[0].y)*(pts[2].x-pts[0].x)/(pts[1].x-pts[0].x));
+      var e = extendSeg(pts[0],pts[1],d.extend||'both',P.w);
+      var a1=e[0], b1=e[1];
+      var a2={x:a1.x,y:a1.y+dy}, b2={x:b1.x,y:b1.y+dy};
+      out.segs.push([a1,b1],[a2,b2]);
+      out.mid=[{x:a1.x,y:a1.y+dy/2},{x:b1.x,y:b1.y+dy/2}];
+      out.poly=[a1,b1,b2,a2];
+      out.labels=[{y:b1.y,price:yToPrice(b1.y)},{y:b1.y+dy,price:yToPrice(b1.y+dy)}];
+      break;
+    }
+  }
+  return out;
+}
+
+function paint(){
+  if(!chart) return;
+  var W=el.cv.clientWidth, H=el.cv.clientHeight;
+  var dpr=Math.min(window.devicePixelRatio||1,2);
+  if(el.cv.width!==Math.round(W*dpr) || el.cv.height!==Math.round(H*dpr)){
+    el.cv.width=Math.round(W*dpr); el.cv.height=Math.round(H*dpr);
+  }
+  var ctx=el.cv.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  if(!state.data.length) return;
+
+  var P=paneSize();
+  var list=drawList();
+
+  for(var i=0;i<list.length;i++){
+    drawShape(ctx, list[i], P, list[i].id===state.selected, false);
+  }
+  if(state.pending.length && state.pointer){
+    var tool=state.tool;
+    var need=NEED[tool]||2;
+    var pts=state.pending.concat([state.pointer]);
+    if(pts.length>=2){
+      var gtool = (tool==='channel' && pts.length<3) ? 'trend' : tool;
+      var ghost={ type:gtool, points:pts.map(function(p){ return {logical:p.logical, price:p.price, time:p.time}; }),
+        color:state.color, width:state.lineWidth, extend: (gtool==='trend'&&tool==='channel')?'none':state.extend };
+      drawShape(ctx, ghost, P, false, true);
+    }else{
+      drawDot(ctx, state.pointer.sx, state.pointer.sy, state.color);
+    }
+  }else if(state.pending.length){
+    var last=state.pending[state.pending.length-1];
+    var s=screenOf(last);
+    if(s) drawDot(ctx, s.x, s.y, state.color);
+  }
+}
+
+function roundRect(ctx,x,y,w,h,r){
+  r=Math.min(r, w/2, h/2);
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+
+function drawShape(ctx, d, P, selected, ghost){
+  var g = geomOf(d, P);
+  if(!g || !g.segs.length) return;
+  var col = d.color || '#2962ff';
+  var lw = ghost ? 1 : (d.width || 1.5);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0,0,P.w,P.h);
+  ctx.clip();
+
+  // 채널 채우기
+  if(g.poly){
+    ctx.beginPath();
+    ctx.moveTo(g.poly[0].x,g.poly[0].y);
+    for(var k=1;k<g.poly.length;k++) ctx.lineTo(g.poly[k].x,g.poly[k].y);
+    ctx.closePath();
+    ctx.fillStyle = withAlpha(col, ghost?0.04:0.07);
+    ctx.fill();
+  }
+
+  ctx.lineCap='round';
+  ctx.lineJoin='round';
+  ctx.strokeStyle = ghost ? withAlpha(col,0.75) : col;
+  ctx.lineWidth = lw;
+  if(ghost) ctx.setLineDash([4,4]);
+
+  for(var i=0;i<g.segs.length;i++){
+    var s=g.segs[i];
+    ctx.beginPath();
+    ctx.moveTo(s[0].x, s[0].y);
+    ctx.lineTo(s[1].x, s[1].y);
+    ctx.stroke();
+  }
+
+  // 채널 중간선
+  if(g.mid){
+    ctx.setLineDash([5,4]);
+    ctx.strokeStyle = withAlpha(col, ghost?0.5:0.65);
+    ctx.lineWidth = Math.max(1, lw-0.5);
+    ctx.beginPath();
+    ctx.moveTo(g.mid[0].x,g.mid[0].y);
+    ctx.lineTo(g.mid[1].x,g.mid[1].y);
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // 가격 라벨
+  if(!ghost && g.labels){
+    for(var li=0; li<g.labels.length; li++){
+      var L=g.labels[li];
+      if(d.type==='channel' && !selected) continue;
+      var price = (L.price===undefined||L.price===null) ? yToPrice(L.y) : L.price;
+      if(price===null) continue;
+      priceTag(ctx, L.y, price, col, P);
+    }
+  }
+
+  // 핸들
+  if(selected && !ghost){
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0,0,P.w,P.h); ctx.clip();
+    for(var h=0; h<g.pts.length; h++){
+      var p=g.pts[h];
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 4.5, 0, Math.PI*2);
+      ctx.fillStyle='#131722';
+      ctx.fill();
+      ctx.lineWidth=1.5;
+      ctx.strokeStyle=col;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawDot(ctx,x,y,col){
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x,y,4,0,Math.PI*2);
+  ctx.fillStyle='#131722'; ctx.fill();
+  ctx.lineWidth=1.5; ctx.strokeStyle=col; ctx.stroke();
+  ctx.restore();
+}
+
+function priceTag(ctx,y,price,col,P){
+  var txt=fmtPrice(price);
+  var scaleW = chart.priceScale('right').width();
+  ctx.save();
+  ctx.font='600 10px '+FONT;
+  var tw=ctx.measureText(txt).width;
+  var w=Math.max(scaleW-2, tw+12), h=15;
+  var x=P.w+1, ty=y-h/2;
+  ctx.fillStyle=col;
+  roundRect(ctx,x,ty,w,h,2);
+  ctx.fill();
+  ctx.fillStyle = lum(col)>0.62 ? '#151922' : '#ffffff';
+  ctx.textBaseline='middle';
+  ctx.textAlign='left';
+  ctx.fillText(txt, x+5, y+0.5);
+  ctx.restore();
+}
+
+/* ════════════════ 상호작용 ════════════════ */
+var drag=null;
+
+function evPos(e){
+  var r=el.wrap.getBoundingClientRect();
+  return { x:e.clientX-r.left, y:e.clientY-r.top };
+}
+function distSeg(px,py,a,b){
+  var vx=b.x-a.x, vy=b.y-a.y, wx=px-a.x, wy=py-a.y;
+  var len=vx*vx+vy*vy;
+  if(len<1e-6) return Math.hypot(px-a.x, py-a.y);
+  var t=clamp((wx*vx+wy*vy)/len, 0, 1);
+  return Math.hypot(px-(a.x+vx*t), py-(a.y+vy*t));
+}
+function hitTest(x,y){
+  var P=paneSize();
+  var list=drawList();
+  for(var i=list.length-1;i>=0;i--){
+    var g=geomOf(list[i],P);
+    if(!g) continue;
+    for(var s=0;s<g.segs.length;s++){
+      if(distSeg(x,y,g.segs[s][0],g.segs[s][1])<9) return list[i];
+    }
+    if(g.mid && distSeg(x,y,g.mid[0],g.mid[1])<9) return list[i];
+    if(g.pts) for(var p=0;p<g.pts.length;p++){
+      if(Math.hypot(x-g.pts[p].x, y-g.pts[p].y)<11) return list[i];
+    }
+  }
+  return null;
+}
+
+function onDown(e){
+  if(e.pointerType==='mouse' && e.button!==0) return;
+  var pos=evPos(e);
+
+  if(state.tool!=='cursor'){
+    if(!state.data.length) return;
+    var P0=paneSize();
+    if(pos.x>P0.w || pos.y>P0.h) return;
+    e.preventDefault(); e.stopPropagation();
+    try{ el.wrap.setPointerCapture(e.pointerId); }catch(err){}
+    drag={mode:'new', x:pos.x, y:pos.y, moved:false};
+    var pt=pointAt(pos.x,pos.y);
+    if(pt){ state.pointer=pt; state.dirty=true; }
+    return;
+  }
+
+  // cursor: 핸들 / 도형 드래그
+  var P=paneSize();
+  var sel = state.selected ? drawList().filter(function(d){ return d.id===state.selected; })[0] : null;
+  if(sel){
+    var g=geomOf(sel,P);
+    if(g){
+      for(var i=0;i<g.pts.length;i++){
+        if(Math.hypot(pos.x-g.pts[i].x, pos.y-g.pts[i].y)<13){
+          e.stopPropagation(); e.preventDefault();
+          try{ el.wrap.setPointerCapture(e.pointerId); }catch(err){}
+          drag={mode:'point', id:sel.id, index:i, before:snapshot(), pushed:false};
+          hideIndPop();
+          return;
+        }
+      }
+    }
+  }
+  var hit=hitTest(pos.x,pos.y);
+  if(hit){
+    e.stopPropagation(); e.preventDefault();
+    try{ el.wrap.setPointerCapture(e.pointerId); }catch(err){}
+    selectDrawing(hit.id);
+    drag={mode:'move', id:hit.id, sx:pos.x, sy:pos.y, base:null, before:snapshot(), moved:false, pushed:false};
+    drag.base = hit.points.map(function(p){ return { logical:p.logical, y: priceToY(p.price) }; });
+    hideIndPop();
+  }else{
+    selectDrawing(null);
+  }
+}
+function onMove(e){
+  var pos=evPos(e);
+
+  if(state.tool!=='cursor'){
+    if(!state.data.length) return;
+    e.stopPropagation();
+    var pt=pointAt(pos.x,pos.y);
+    if(pt){ state.pointer=pt; state.dirty=true; }
+    if(drag && drag.mode==='new'){
+      if(Math.hypot(pos.x-drag.x,pos.y-drag.y)>6) drag.moved=true;
+    }
+    return;
+  }
+
+  if(drag && (drag.mode==='point'||drag.mode==='move')){
+    e.stopPropagation(); e.preventDefault();
+    var d=drawList().filter(function(x){ return x.id===drag.id; })[0];
+    if(!d) return;
+    if(!drag.pushed && drag.before){ undoStack.push(drag.before); if(undoStack.length>60) undoStack.shift(); drag.pushed=true; updateToolUI(); }
+    if(drag.mode==='point'){
+      var np=pointAt(pos.x,pos.y);
+      if(np){
+        d.points[drag.index].logical=np.logical;
+        d.points[drag.index].price=np.price;
+        d.points[drag.index].time=np.time;
+      }
+    }else{
+      var dlg = xToLogical(pos.x), slg = xToLogical(drag.sx);
+      if(dlg===null||slg===null) return;
+      var dl = dlg-slg, dy=pos.y-drag.sy;
+      for(var i=0;i<d.points.length;i++){
+        var b=drag.base[i];
+        if(!b) continue;
+        d.points[i].logical = b.logical + dl;
+        var ny = (b.y===null?null:b.y+dy);
+        if(ny!==null){
+          var pr = yToPrice(ny);
+          if(pr!==null) d.points[i].price = pr;
+        }
+      }
+      drag.moved=true;
+    }
+    d.points.forEach(function(p){ p.time = logicalToTime(p.logical); });
+    state.dirty=true;
+    return;
+  }
+}
+
+function onUp(e){
+  var pos=evPos(e);
+  if(state.tool!=='cursor'){
+    if(drag && drag.mode==='new'){
+      var moved = drag.moved || Math.hypot(pos.x-drag.x, pos.y-drag.y)>6;
+      drag=null;
+      if(moved) return;
+      var pt=pointAt(pos.x,pos.y);
+      if(!pt) return;
+      state.pending.push(pt);
+      state.pointer=pt;
+      var need=NEED[state.tool]||2;
+      if(state.pending.length>=need){ commitDrawing(); }
+      state.dirty=true;
+    }
+    return;
+  }
+  if(drag && (drag.mode==='point'||drag.mode==='move')){
+    var d=drawList().filter(function(x){ return x.id===drag.id; })[0];
+    var changed = drag.mode==='point' ? drag.pushed : drag.moved;
+    if(d && changed){
+      d.points.forEach(function(p){ p.time = logicalToTime(p.logical); });
+      queueSave();
+    }
+    drag=null;
+    state.dirty=true;
+  }
+}
+
+function commitDrawing(){
+  var tool=state.tool;
+  var pts=state.pending.slice();
+  state.pending=[];
+  state.pointer=null;
+  if(!pts.length) return;
+  if(tool==='channel' && pts.length<3) return;
+  pushUndo();
+  var d={
+    id:uid(), type:tool,
+    points:pts.map(function(p){ return {logical:p.logical, price:p.price, time:p.time}; }),
+    color:state.color, width:state.lineWidth, extend:state.extend
+  };
+  ensureDrawList().push(d);
+  state.selected=d.id;
+  setTool('cursor');
+  queueSave();
+  state.dirty=true;
+  updateToolUI();
+  toast(toolName(tool)+' 추가 — 핸들을 끌어 조정하세요');
+}
+
+function snapshot(){
+  return JSON.stringify(drawList().map(function(d){ return {id:d.id,type:d.type,points:d.points,color:d.color,width:d.width,extend:d.extend}; }));
+}
+function pushUndo(){
+  undoStack.push(snapshot());
+  if(undoStack.length>60) undoStack.shift();
+  updateToolUI();
+}
+function undo(){
+  if(!undoStack.length){ toast('되돌릴 작업이 없습니다'); return; }
+  var s=undoStack.pop();
+  try{
+    var list=JSON.parse(s);
+    state.drawings[state.symbol]=list;
+    state.selected=null; state.pending=[]; state.pointer=null;
+    queueSave(); state.dirty=true; updateToolUI();
+  }catch(e){}
+}
+function deleteSelected(){
+  if(!state.selected){ toast('삭제할 작도를 먼저 선택하세요'); return; }
+  pushUndo();
+  state.drawings[state.symbol]=drawList().filter(function(d){ return d.id!==state.selected; });
+  state.selected=null;
+  queueSave(); state.dirty=true; updateToolUI();
+  toast('삭제했습니다');
+}
+function clearSymbolDrawings(){
+  var n=drawList().length;
+  if(!n){ toast('지울 작도가 없습니다'); return; }
+  if(!confirm(state.symbol+' 작도 '+n+'개를 모두 지울까요? 되돌리기로 복구할 수 있습니다.')) return;
+  pushUndo();
+  state.drawings[state.symbol]=[];
+  state.selected=null;
+  queueSave(); state.dirty=true; updateToolUI();
+  toast('작도를 모두 지웠습니다');
+}
+function selectDrawing(id){
+  state.selected=id;
+  state.dirty=true;
+  updateToolUI();
+}
+
+/* ════════════════ 루프 ════════════════ */
+function signature(){
+  if(!chart) return '';
+  var vr=null;
+  try{ vr=chart.timeScale().getVisibleLogicalRange(); }catch(e){}
+  var d=state.data;
+  var y1=null,y2=null;
+  if(d.length && vr){
+    var a=clamp(Math.round(vr.from),0,d.length-1), b=clamp(Math.round(vr.to),0,d.length-1);
+    y1=candle.priceToCoordinate(d[a].close);
+    y2=candle.priceToCoordinate(d[b].close);
+  }
+  return [vr?vr.from:'',vr?vr.to:'',y1,y2,el.wrap.clientWidth,el.wrap.clientHeight,
+    state.selected||'',state.tool,state.pending.length,state.tool!=='cursor'?1:0,state.log?1:0].join('|');
+}
+function loop(){
+  try{
+    var sig=signature();
+    if(sig!==lastSig || state.dirty){
+      lastSig=sig; state.dirty=false;
+      paint();
+    }
+  }catch(e){ /* keep loop alive */ }
+  requestAnimationFrame(loop);
+}
+
+/* ════════════════ UI ════════════════ */
+var TOOLS = [
+  {id:'cursor', icon:'cursor', label:'선택', key:'V'},
+  {sep:true},
+  {id:'trend', icon:'trend', label:'추세선', key:'T'},
+  {id:'ray', icon:'ray', label:'추세 광선', key:'R'},
+  {id:'hline', icon:'hline', label:'수평선', key:'H'},
+  {id:'hray', icon:'hray', label:'수평 광선', key:'J'},
+  {id:'channel', icon:'channel', label:'평행 채널', key:'C'},
+  {sep:true},
+  {id:'magnet', icon:'magnet', label:'마그넷', key:'M', toggle:true},
+  {id:'undo', icon:'undo', label:'되돌리기', key:'Ctrl+Z'}
+];
+var ICON = {
+  cursor:'<path d="M5.5 3.2l13.2 7.6-6 1.3L9.4 19z" fill="currentColor" stroke="none"/>',
+  trend:'<path d="M4 18.6L20 5.4"/><circle cx="4" cy="18.6" r="1.7"/><circle cx="20" cy="5.4" r="1.7"/>',
+  ray:'<path d="M4 18.6L18.4 6.6"/><path d="M18.4 6.6l-4.4.6M18.4 6.6l-.4 4.5"/><circle cx="4" cy="18.6" r="1.6"/>',
+  hline:'<path d="M3.5 12h17"/><circle cx="12" cy="12" r="1.7"/>',
+  hray:'<path d="M3.2 12h14.4"/><path d="M17.6 12l-3.6-1.7M17.6 12l-3.6 1.7"/><circle cx="3.4" cy="12" r="1.6"/>',
+  channel:'<path d="M4.2 14.6l15.2-8.4M4.2 19.4l15.2-8.4"/>',
+  magnet:'<path d="M6.2 19v-7a5.8 5.8 0 0 1 11.6 0v7"/><path d="M6.2 15.2h3.6M14.2 15.2h3.6"/>',
+  undo:'<path d="M9.4 6.8L5 11.2l4.4 4.4"/><path d="M5 11.2h8.6a4.8 4.8 0 0 1 0 9.6h-1.8"/>',
+  trash:'<path d="M4.8 7h14.4M9.6 7V4.9h4.8V7M7.2 7l.8 12.1h8l.8-12.1"/>'
+};
+function iconSVG(name){
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+(ICON[name]||'')+'</svg>';
+}
+
+function buildRail(){
+  var html='';
+  TOOLS.forEach(function(t){
+    if(t.sep){ html+='<div class="railsep"></div>'; return; }
+    html+='<button class="railbtn" data-tool="'+t.id+'" title="'+t.label+' ('+t.key+')" aria-label="'+t.label+'">'+iconSVG(t.icon)+'</button>';
+  });
+  html+='<div class="railspacer"></div>';
+  html+='<button class="railbtn" id="railTrash" title="선택 삭제 (Delete)" aria-label="선택 삭제">'+iconSVG('trash')+'</button>';
+  el.rail.innerHTML=html;
+
+  $$('.railbtn[data-tool]', el.rail).forEach(function(b){
+    b.addEventListener('click', function(){
+      var id=b.getAttribute('data-tool');
+      if(id==='magnet'){ toggleMagnet(); }
+      else if(id==='undo'){ undo(); }
+      else { setTool(id); }
+    });
+  });
+  $('#railTrash').addEventListener('click', deleteSelected);
+}
+
+function buildOpts(){
+  var sw=$('#swatches');
+  sw.innerHTML=COLORS.map(function(c){
+    return '<button class="sw'+(c.hex===state.color?' on':'')+'" data-color="'+c.hex+'" title="'+c.name+'" style="background:'+c.hex+'"></button>';
+  }).join('');
+  sw.addEventListener('click', function(e){
+    var b=e.target.closest('[data-color]');
+    if(!b) return;
+    state.color=b.getAttribute('data-color');
+    applyToSelected({color:state.color});
+    updateOptUI();
+  });
+
+  var ws=$('#widths');
+  ws.innerHTML=[1,2,3].map(function(w){
+    return '<button class="wbtn'+(w===state.lineWidth?' on':'')+'" data-w="'+w+'" title="'+w+'px"><i style="height:'+w+'px"></i></button>';
+  }).join('');
+  ws.addEventListener('click', function(e){
+    var b=e.target.closest('[data-w]');
+    if(!b) return;
+    state.lineWidth=+b.getAttribute('data-w');
+    applyToSelected({width:state.lineWidth});
+    updateOptUI();
+  });
+
+  $('#extendSel').addEventListener('change', function(e){
+    state.extend=e.target.value;
+    applyToSelected({extend:state.extend});
+  });
+
+  $('#magnetBtn').addEventListener('click', toggleMagnet);
+  $('#undoBtn').addEventListener('click', undo);
+  $('#delBtn').addEventListener('click', deleteSelected);
+  $('#clearBtn').addEventListener('click', clearSymbolDrawings);
+}
+
+function applyToSelected(patch){
+  if(!state.selected) return;
+  var d=drawList().filter(function(x){ return x.id===state.selected; })[0];
+  if(!d) return;
+  pushUndo();
+  Object.keys(patch).forEach(function(k){ d[k]=patch[k]; });
+  queueSave(); state.dirty=true;
+}
+
+function toggleMagnet(){
+  state.magnet=!state.magnet;
+  updateToolUI();
+  state.dirty=true;
+  toast(state.magnet?'마그넷 켜짐 — 시·고·저·종가에 붙습니다':'마그넷 꺼짐');
+}
+
+function setTool(id){
+  state.tool=id;
+  state.pending=[]; state.pointer=null;
+  state.dirty=true;
+  updateToolUI();
+}
+
+function toolName(id){
+  var t=TOOLS.filter(function(x){ return x.id===id; })[0];
+  return t?t.label:'';
+}
+
+function updateToolUI(){
+  $$('.railbtn[data-tool]').forEach(function(b){
+    var id=b.getAttribute('data-tool');
+    if(id==='magnet'){ b.classList.toggle('on', state.magnet); return; }
+    if(id==='undo'||id==='cursor'){ b.classList.toggle('on', id==='cursor'&&state.tool==='cursor'); return; }
+    b.classList.toggle('on', state.tool===id);
+  });
+  $('#magnetBtn').classList.toggle('on', state.magnet);
+  $('#delBtn').disabled = !state.selected;
+  $('#undoBtn').disabled = !undoStack.length;
+  el.wrap.classList.toggle('drawing', state.tool!=='cursor');
+  var hints={
+    cursor:'작도를 클릭하면 선택·이동',
+    trend:'두 점을 찍으세요',
+    ray:'시작점 → 방향점',
+    hline:'가격대를 찍으세요',
+    hray:'가격대를 찍으세요',
+    channel:'기준선 2점 → 반대편 폭 1점',
+  };
+  el.toolHint.innerHTML = state.tool==='cursor'
+    ? (state.selected?'<b>선택됨</b> · 핸들로 조정 · Delete 삭제':'작도할 도구를 선택하세요')
+    : '<b>'+toolName(state.tool)+'</b> · '+hints[state.tool];
+  setStatusHint(state.tool==='cursor'?'':(toolName(state.tool)+' · '+hints[state.tool]));
+  updateOptUI();
+}
+
+function updateOptUI(){
+  $$('#swatches .sw').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-color')===state.color); });
+  $$('#widths .wbtn').forEach(function(b){ b.classList.toggle('on', +b.getAttribute('data-w')===state.lineWidth); });
+  var d = state.selected ? drawList().filter(function(x){ return x.id===state.selected; })[0] : null;
+  $('#extendSel').value = d? (d.extend||'none') : state.extend;
+}
+
+function renderHeader(){
+  el.symName.textContent = state.symbol;
+  var d=state.data;
+  if(!d.length){
+    el.pxTxt.textContent='—'; el.pxTxt.className='px'; el.chgTxt.textContent='—';
+    el.chgTxt.className='chg flat';
+    el.srcTxt.textContent = isCrypto(state.symbol)?'Binance':(state.symbol.charAt(0)==='^'?'Yahoo · 지수':'Yahoo');
+    return;
+  }
+  var last=d[d.length-1];
+  var prev=d.length>1?d[d.length-2].close:last.open;
+  var diff=last.close-prev;
+  var pct=prev? (diff/prev*100):0;
+  el.pxTxt.textContent=fmtPrice(last.close);
+  var sign=diff>0?'+':'';
+  el.chgTxt.textContent = sign+fmtPrice(diff)+' ('+sign+pct.toFixed(2)+'%)';
+  el.chgTxt.className = 'chg '+(diff>0?'up':diff<0?'down':'flat');
+  el.pxTxt.className = 'px '+(diff>0?'up':diff<0?'down':'');
+  var src = state.source || (isCrypto(state.symbol)?'Binance':'Yahoo');
+  el.srcTxt.textContent = src;
+}
+
+function updateSourceLine(msg){
+  if(state.loading){
+    el.sbSource.innerHTML='<b>'+state.symbol+'</b> 불러오는 중…';
+    return;
+  }
+  if(state.error){
+    el.sbSource.innerHTML='<span class="err">'+state.symbol+' · '+state.error+'</span>';
+    return;
+  }
+  var tf = state.tf==='1W'?'주봉':'일봉';
+  el.sbSource.innerHTML='<b>'+state.symbol+'</b> · '+tf+' · '+state.data.length.toLocaleString('ko-KR')+'봉 · '
+    + (state.source||'—') + ' · '+fmtTime(Date.now())+' 갱신';
+}
+function setStatusHint(t){ el.sbHint.textContent = t||''; }
+
+function onCrosshair(param){
+  if(!param || !param.time || !state.byTime.size){ el.sbOhlc.textContent=''; return; }
+  var b=state.byTime.get(param.time);
+  if(!b){ el.sbOhlc.textContent=''; return; }
+  el.sbOhlc.innerHTML='시 <b>'+fmtPrice(b.open)+'</b> 고 <b>'+fmtPrice(b.high)+'</b> 저 <b>'+fmtPrice(b.low)
+    +'</b> 종 <b>'+fmtPrice(b.close)+'</b> · 거래량 <b>'+fmtVol(b.volume)+'</b>';
+}
+
+function showDataError(sym,msg,crypto){
+  el.dpTitle.textContent = crypto? '코인 데이터를 불러오지 못했습니다' : '주식 데이터를 불러오지 못했습니다';
+  el.dpBody.innerHTML = (crypto
+    ? 'Binance 응답이 없습니다. 네트워크·지역 제한을 확인해 주세요. <br><span style="color:#5d606b">'+sym+' · '+msg+'</span>'
+    : '<b>'+sym+'</b> · '+msg+'<br>야후 파이낸스는 브라우저 직접 호출(CORS)을 차단합니다. 동봉한 <code>yahoo-proxy-worker.js</code>를 Cloudflare에 배포하고 설정 → 데이터에 주소를 넣으면 바로 열립니다.');
+  el.dataPanel.classList.add('open');
+  $('#dpProxy').style.display = crypto?'none':'';
+}
+function hideDataError(){ el.dataPanel.classList.remove('open'); }
+
+/* ════════════════ 종목 모달 ════════════════ */
+function renderWatchlist(){
+  var box=$('#watchlist');
+  box.innerHTML = state.watchlist.map(function(s){
+    var nm=NAMES[s]||'';
+    var tag=isCrypto(s)?'COIN':(s.charAt(0)==='^'?'IDX':'STOCK');
+    return '<div class="wlrow" data-sym="'+s+'">'
+      + '<span class="tk">'+s+(nm?'<span class="nm">'+nm+'</span>':'')+'</span>'
+      + '<span class="tag">'+tag+'</span>'
+      + '<button class="rm" data-rm="'+s+'" aria-label="삭제">'
+      + '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+      + '</button></div>';
+  }).join('') || '<p class="note" style="margin:4px 0 0">관심종목이 비어 있습니다.</p>';
+
+  box.onclick=function(e){
+    var rm=e.target.closest('[data-rm]');
+    if(rm){
+      e.stopPropagation();
+      var s=rm.getAttribute('data-rm');
+      state.watchlist=state.watchlist.filter(function(x){ return x!==s; });
+      saveLocal(true); renderWatchlist(); refreshWatchChips();
+      return;
+    }
+    var row=e.target.closest('[data-sym]');
+    if(row){ openSymbol(row.getAttribute('data-sym')); }
+  };
+}
+
+function renderChips(){
+  var presets=[
+    ['#quickCrypto','crypto'],['#quickUS','us'],['#quickKR','kr']
+  ];
+  presets.forEach(function(p){
+    var box=$(p[0]);
+    box.innerHTML=QUICK[p[1]].map(function(s){
+      return '<button class="chip" data-add="'+s+'">'+s+'<small>'+(NAMES[s]||'')+'</small></button>';
+    }).join('');
+    box.onclick=function(e){
+      var b=e.target.closest('[data-add]');
+      if(!b) return;
+      openSymbol(b.getAttribute('data-add'));
+    };
+  });
+}
+function refreshWatchChips(){ /* chips are preset only */ }
+
+function openSymbol(sym){
+  state.symbol=sym;
+  if(state.watchlist.indexOf(sym)<0){ state.watchlist.unshift(sym); }
+  closeModal('symModal');
+  undoStack=[];
+  state.selected=null; state.pending=[]; state.pointer=null;
+  saveLocal(true);
+  renderWatchlist();
+  loadSymbol(sym, {force:true});
+  updateToolUI();
+}
+
+function searchSymbol(q){
+  q=q.trim().toUpperCase();
+  if(!q) return;
+  if(/^[0-9]{6}$/.test(q)) q=q+'.KS';
+  openSymbol(q);
+}
+
+/* ════════════════ 모달 · UI 제어 ════════════════ */
+function openModal(id){
+  var m=document.getElementById(id);
+  if(!m) return;
+  m.classList.add('open');
+  if(id==='symModal') setTimeout(function(){ $('#symSearch').focus(); },60);
+  if(id==='settingsModal') syncUI();
+}
+function closeModal(id){ var m=document.getElementById(id); if(m) m.classList.remove('open'); }
+
+function syncUI(){
+  var c=syncCfg();
+  var connected=false;
+  if(c.provider==='gist') connected=!!(c.gist.token&&c.gist.id);
+  if(c.provider==='supabase') connected=!!(c.supabase&&c.supabase.url&&c.supabase.key);
+  el.syncDot.classList.toggle('on', connected);
+  $('#syncProvider').value=c.provider;
+  $('#gistBox').hidden = c.provider!=='gist';
+  $('#supaBox').hidden = c.provider!=='supabase';
+  $('#gistToken').value=c.gist.token||'';
+  $('#gistId').value=c.gist.id||'';
+  $('#supaUrl').value=(c.supabase&&c.supabase.url)||'';
+  $('#supaKey').value=(c.supabase&&c.supabase.key)||'';
+  $('#supaId').value=(c.supabase&&c.supabase.id)||'main';
+  $('#autoSync').checked=c.auto!==false;
+  $('#proxyUrl').value=state.settings.proxy||'';
+  var txt;
+  if(connected){
+    txt='<b class="on">연결됨</b> · '+(c.provider==='gist'?'GitHub Gist':'Supabase')
+      + (c.provider==='gist'&&c.gist.id?(' · '+c.gist.id.slice(0,10)):'')
+      + (state.lastAt?('<br>마지막 동기화 '+fmtTime(state.lastAt)):'');
+  }else if(c.provider==='none'){
+    txt='이 기기에만 저장 중 (localStorage)';
+  }else{
+    txt='<b>연결 대기</b> · '+(c.provider==='gist'?'토큰과 Gist ID를 입력하세요':'URL과 anon key를 입력하세요');
+  }
+  if(syncing) txt+='<br><b>동기화 중…</b>';
+  $('#syncState').innerHTML=txt;
+  el.sbSync.innerHTML = connected? '<span class="ok">동기화</span>' : '';
+  updateStatLine();
+}
+function setSyncText(kind,msg){ $('#syncState').innerHTML='<b class="'+(kind==='error'?'err':'')+'">'+msg+'</b>'; }
+
+function updateStatLine(){
+  var symCount=Object.keys(state.drawings).length;
+  var total=0;
+  for(var k in state.drawings) total+=(state.drawings[k]||[]).length;
+  var line=$('#statLine');
+  if(!line) return;
+  line.textContent = '종목 '+symCount+'개 · 작도 '+total+'개 · 관심종목 '+state.watchlist.length+'개\n'
+    + '저장 시각 '+(state.at? new Date(state.at).toLocaleString('ko-KR'):'—')+'\n'
+    + '이 브라우저: '+(navigator.platform||'')+' · '+(window.devicePixelRatio||1)+'x';
+}
+
+/* ════════════════ 지표 팝오버 ════════════════ */
+function renderIndList(){
+  var box=$('#indList');
+  box.innerHTML=Object.keys(IND_DEF).map(function(k){
+    var v=IND_DEF[k];
+    return '<label class="indrow"><input type="checkbox" data-ind="'+k+'" '+(state.indicators[k]?'checked':'')+'>'
+      + '<i style="background:'+v.color+'"></i><span>'+v.label+'</span></label>';
+  }).join('');
+  box.onchange=function(e){
+    var k=e.target.getAttribute('data-ind');
+    if(!k) return;
+    state.indicators[k]=e.target.checked;
+    renderIndicators();
+    queueSave();
+    state.dirty=true;
+  };
+}
+function openIndPop(){
+  var r=el.indBtn.getBoundingClientRect();
+  var pop=$('#indPop');
+  if(window.innerWidth>820){
+    pop.style.top=(r.bottom+6)+'px';
+    pop.style.right=Math.max(8,(window.innerWidth-r.right))+'px';
+    pop.style.left='auto';
+    pop.style.bottom='auto';
+  }else{
+    pop.style.left=''; pop.style.right=''; pop.style.top=''; pop.style.bottom='';
+  }
+  pop.classList.add('open');
+  el.indBtn.classList.add('on');
+}
+function hideIndPop(){ $('#indPop').classList.remove('open'); el.indBtn.classList.remove('on'); }
+function toggleIndPop(){ $('#indPop').classList.contains('open')?hideIndPop():openIndPop(); }
+
+/* ════════════════ 이벤트 배선 ════════════════ */
+function wire(){
+  // 상단
+  $('#tfSeg').addEventListener('click', function(e){
+    var b=e.target.closest('[data-tf]');
+    if(!b) return;
+    var tf=b.getAttribute('data-tf');
+    if(tf===state.tf) return;
+    state.tf=tf;
+    $$('#tfSeg button').forEach(function(x){ x.classList.toggle('on', x.getAttribute('data-tf')===tf); });
+    state.selected=null; state.pending=[]; state.pointer=null; undoStack=[];
+    saveLocal(true);
+    loadSymbol(state.symbol,{force:false, keepView:false});
+  });
+
+  el.logBtn.addEventListener('click', function(){
+    state.log=!state.log;
+    chart.priceScale('right').applyOptions({mode: state.log?PS_LOG:PS_NORMAL});
+    el.logBtn.classList.toggle('on', state.log);
+    $$('.railbtn[data-tool="trend"]'); // noop
+    saveLocal(true);
+    state.dirty=true;
+    toast(state.log?'로그 스케일':'일반 스케일');
+  });
+
+  el.indBtn.addEventListener('click', function(e){ e.stopPropagation(); toggleIndPop(); });
+  document.addEventListener('click', function(e){
+    var pop=$('#indPop');
+    if(pop.classList.contains('open') && !pop.contains(e.target) && e.target!==el.indBtn && !el.indBtn.contains(e.target)) hideIndPop();
+  });
+
+  el.symBtn.addEventListener('click', function(){ openModal('symModal'); });
+  el.syncBtn.addEventListener('click', function(){ openModal('settingsModal'); setSetTab('sync'); });
+  el.settingsBtn.addEventListener('click', function(){ openModal('settingsModal'); setSetTab('data'); });
+
+  // 검색
+  $('#symSearch').addEventListener('keydown', function(e){
+    if(e.key==='Enter'){ searchSymbol(e.target.value); e.target.value=''; }
+  });
+
+  // 모달 닫기
+  $$('[data-close]').forEach(function(b){
+    b.addEventListener('click', function(){ closeModal(b.getAttribute('data-close')); });
+  });
+  $$('.modal').forEach(function(m){
+    m.addEventListener('mousedown', function(e){ if(e.target===m) m.classList.remove('open'); });
+  });
+
+  // 설정 탭
+  $('#setTabs').addEventListener('click', function(e){
+    var b=e.target.closest('[data-tab]');
+    if(b) setSetTab(b.getAttribute('data-tab'));
+  });
+
+  // 동기화 입력
+  var syncInputs=[
+    ['#gistToken', function(v){ syncCfg().gist.token=v; }],
+    ['#gistId', function(v){ syncCfg().gist.id=v; }],
+    ['#supaUrl', function(v){ var s=syncCfg().supabase; s.url=v; }],
+    ['#supaKey', function(v){ var s=syncCfg().supabase; s.key=v; }],
+    ['#supaId', function(v){ var s=syncCfg().supabase; s.id=v||'main'; }]
+  ];
+  syncInputs.forEach(function(pair){
+    var elx=$(pair[0]);
+    elx.addEventListener('change', function(){
+      pair[1](elx.value.trim());
+      saveLocal(false); syncUI();
+    });
+  });
+  $('#syncProvider').addEventListener('change', function(e){
+    syncCfg().provider=e.target.value;
+    saveLocal(false); syncUI();
+  });
+  $('#autoSync').addEventListener('change', function(e){
+    syncCfg().auto=e.target.checked;
+    saveLocal(false);
+  });
+  $('#syncPush').addEventListener('click', function(){ pushCloud(false).catch(function(){}); });
+  $('#syncPull').addEventListener('click', function(){ pullCloud(false).catch(function(){}); });
+  $('#syncTest').addEventListener('click', function(){
+    var c=syncCfg(), p;
+    if(c.provider==='gist') p=asPromise(gistPull).then(function(){ toast('GitHub 연결 OK'); });
+    else if(c.provider==='supabase') p=asPromise(supaPull).then(function(){ toast('Supabase 연결 OK'); });
+    else { toast('동기화 방식을 선택하세요'); return; }
+    p.catch(function(e){ toast('연결 실패 — '+e.message); });
+  });
+
+  // 프록시
+  $('#proxyUrl').addEventListener('change', function(e){
+    state.settings.proxy=e.target.value.trim();
+    saveLocal(false);
+    toast('프록시를 저장했습니다');
+  });
+  $('#proxyTest').addEventListener('click', function(){
+    var p=state.settings.proxy.trim();
+    if(!p){ toast('프록시 URL을 입력하세요'); return; }
+    var testURL='https://query2.finance.yahoo.com/v8/finance/chart/QQQ?interval=1d&range=5d';
+    var url = proxyJoin(p,testURL);
+    toast('확인 중…');
+    fetchJSON(url,15000).then(function(j){
+      if(j && j.chart && j.chart.result) toast('프록시 연결 OK');
+      else toast('응답은 왔지만 Yahoo 형식이 아닙니다');
+    }).catch(function(e){ toast('실패 — '+e.message); });
+  });
+
+  // 데이터 패널
+  $('#dpRetry').addEventListener('click', function(){ loadSymbol(state.symbol,{force:true}); });
+  $('#dpProxy').addEventListener('click', function(){ openModal('settingsModal'); setSetTab('data'); });
+  $('#dpClose').addEventListener('click', hideDataError);
+
+  // 작도 패널
+  $('#clearSym') && $('#clearSym').addEventListener('click', clearSymbolDrawings);
+  $('#resetAll').addEventListener('click', function(){
+    if(!confirm('모든 작도·관심종목·설정을 지우고 처음 상태로 돌릴까요?')) return;
+    try{ localStorage.removeItem(LS_KEY); }catch(e){}
+    location.reload();
+  });
+
+  // 백업
+  $('#exportBtn').addEventListener('click', exportJSON);
+  $('#importBtn').addEventListener('click', function(){ $('#importFile').click(); });
+  $('#importFile').addEventListener('change', function(e){
+    var f=e.target.files && e.target.files[0];
+    if(!f) return;
+    var r=new FileReader();
+    r.onload=function(){
+      try{
+        var o=JSON.parse(String(r.result));
+        if(o.drawings) state.drawings=o.drawings;
+        if(o.watchlist) state.watchlist=o.watchlist;
+        if(o.indicators) state.indicators=Object.assign(state.indicators,o.indicators);
+        if(o.settings) state.settings=Object.assign(state.settings,o.settings);
+        state.selected=null;
+        saveLocal(true); renderIndicators(); reanchor(); renderWatchlist(); renderHeader(); paint();
+        toast('가져왔습니다');
+      }catch(err){ toast('파일을 읽지 못했습니다'); }
+    };
+    r.readAsText(f);
+    e.target.value='';
+  });
+
+  // 그리기 이벤트
+  el.wrap.addEventListener('pointerdown', onDown, true);
+  el.wrap.addEventListener('pointermove', onMove, true);
+  el.wrap.addEventListener('pointerup', onUp, true);
+  el.wrap.addEventListener('pointercancel', onUp, true);
+  el.wrap.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+
+  // 키보드
+  document.addEventListener('keydown', function(e){
+    var tag=(e.target.tagName||'').toLowerCase();
+    var k=e.key.toLowerCase();
+    if(k==='escape'){ hideIndPop(); setTool('cursor'); closeAllModals(); state.pending=[]; state.pointer=null; state.dirty=true; return; }
+    if(tag==='input'||tag==='textarea'||tag==='select') return;
+    if((e.ctrlKey||e.metaKey) && k==='z'){ e.preventDefault(); undo(); return; }
+    if(k==='delete'||k==='backspace'){ if(state.selected){ e.preventDefault(); deleteSelected(); } return; }
+    if(k==='v'){ setTool('cursor'); }
+    else if(k==='t'){ setTool('trend'); }
+    else if(k==='r'){ setTool('ray'); }
+    else if(k==='h'){ setTool('hline'); }
+    else if(k==='j'){ setTool('hray'); }
+    else if(k==='c'){ setTool('channel'); }
+    else if(k==='m'){ toggleMagnet(); }
+    else if(k==='l'){ el.logBtn.click(); }
+    else if(k==='1'){ $('[data-tf="1D"]').click(); }
+    else if(k==='2'){ $('[data-tf="1W"]').click(); }
+  });
+
+  window.addEventListener('resize', function(){ resizeCharts(); state.dirty=true; });
+  window.addEventListener('orientationchange', function(){ setTimeout(function(){ resizeCharts(); state.dirty=true; },250); });
+}
+
+function setSetTab(name){
+  $$('#setTabs button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-tab')===name); });
+  $$('.tab').forEach(function(s){ s.classList.toggle('on', s.getAttribute('data-panel')===name); });
+}
+function closeAllModals(){ $$('.modal').forEach(function(m){ m.classList.remove('open'); }); }
+
+function exportJSON(){
+  var payload={
+    v:1, exportedAt:new Date().toISOString(),
+    drawings:state.drawings, watchlist:state.watchlist, indicators:state.indicators,
+    settings:{proxy:state.settings.proxy}
+  };
+  var blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='channeldesk-'+new Date().toLocaleDateString('sv-SE')+'.json';
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },400);
+  toast('내보냈습니다');
+}
+
+/* ════════════════ 부트 ════════════════ */
+function loadLib(){
+  if(window.LightweightCharts) return Promise.resolve();
+  return new Promise(function(resolve,reject){
+    var i=0;
+    function next(){
+      if(i>=LWC_CDN.length) return reject(new Error('lightweight-charts CDN 로드 실패'));
+      var s=document.createElement('script');
+      s.src=LWC_CDN[i++];
+      s.onload=function(){ window.LightweightCharts? resolve() : next(); };
+      s.onerror=function(){ next(); };
+      document.head.appendChild(s);
+    }
+    next();
+  });
+}
+
+function boot(){
+  loadLocal();
+
+  // UI 구성
+  buildRail();
+  buildOpts();
+  renderChips();
+  renderWatchlist();
+  renderIndList();
+  wire();
+  $('#supaSql').textContent =
+    'create table if not exists '+SUPABASE_TABLE+' (\n  id text primary key,\n  data jsonb not null,\n  updated_at timestamptz not null default now()\n);\n'
+    + 'alter table '+SUPABASE_TABLE+' enable row level security;\n'
+    + 'create policy "read" on '+SUPABASE_TABLE+' for select using (true);\n'
+    + 'create policy "insert" on '+SUPABASE_TABLE+' for insert with check (true);\n'
+    + 'create policy "update" on '+SUPABASE_TABLE+' for update using (true);';
+
+  $$('#tfSeg button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-tf')===state.tf); });
+  el.logBtn.classList.toggle('on', state.log);
+
+  loadLib().then(function(){
+    createChart();
+    renderIndicators();
+    renderHeader();
+    updateToolUI();
+    syncUI();
+    loadSymbol(state.symbol, {force:true}).then(function(){
+      if(canSync() && syncCfg().auto){ pullCloud(true, true).catch(function(){}); }
+    });
+  }).catch(function(e){
+    $('#fatalMsg').textContent = e.message + ' — 인터넷 연결을 확인한 뒤 새로고침해 주세요.';
+    $('#fatal').style.display='flex';
+  });
+}
+
+// 오류 수집(검증용)
+window.__errs = [];
+window.addEventListener('error', function(e){
+  window.__errs.push(String(e.message||e.error));
+});
+window.addEventListener('unhandledrejection', function(e){
+  window.__errs.push('rejection: '+(e.reason && e.reason.message ? e.reason.message : String(e.reason)));
+});
+
+// 디버그/검증 훅
+window.CHARTDESK = {
+  state:state,
+  get chart(){ return chart; },
+  get candle(){ return candle; },
+  dump:function(){
+    return {
+      symbol:state.symbol, tf:state.tf, log:state.log, bars:state.data.length,
+      source:state.source, error:state.error, precision:state.precision,
+      drawings:JSON.parse(JSON.stringify(state.drawings[state.symbol]||[])),
+      watchlist:state.watchlist.slice(),
+      errors:window.__errs.slice(),
+      pane:paneSize()
+    };
+  },
+  reload:function(){ return loadSymbol(state.symbol,{force:true}); },
+  setTool:setTool,
+  addTestChannel:function(p1,p2,p3){
+    ensureDrawList().push({id:uid(),type:'channel',
+      points:[p1,p2,p3].map(function(p){ return {logical:p[0],price:p[1],time:logicalToTime(p[0])}; }),
+      color:'#2962ff',width:2,extend:'right'});
+    state.dirty=true; queueSave();
+  }
+};
+
+boot();
+})();
+</script>
+</body>
+</html>
