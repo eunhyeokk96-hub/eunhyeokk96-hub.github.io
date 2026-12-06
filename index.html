@@ -452,7 +452,7 @@ details summary{font-size:10.5px;color:#9aa0ab;cursor:pointer;margin-top:8px}
       <section class="tab" data-panel="data">
         <label class="field"><span>주식 데이터 프록시 URL <em>권장</em></span>
           <input id="proxyUrl" placeholder="https://yahoo-proxy.내이름.workers.dev" autocomplete="off" spellcheck="false"></label>
-        <p class="note">야후 파이낸스는 브라우저 직접 호출(CORS)을 막습니다. 동봉한 <b>yahoo-proxy-worker.js</b>를 Cloudflare Workers에 무료로 배포하고 그 주소를 위에 넣으면 미국·한국 주식이 안정적으로 열립니다. <code>{url}</code> 자리표시자도 지원합니다.</p>
+        <p class="note">야후 파이낸스는 브라우저 직접 호출(CORS)을 막습니다. 앱이 공개 프록시 여러 개를 자동으로 시도한 뒤 안 되면 아래 주소를 씁니다. 동봉한 <b>yahoo-proxy-worker.js</b>를 Cloudflare Workers에 무료로 배포하면 미국·한국 주식이 가장 안정적으로 열립니다. <code>{url}</code> 자리표시자도 지원합니다.</p>
         <div class="row"><button class="btn" id="proxyTest">연결 테스트</button></div>
         <div class="divider"></div>
         <div class="row">
@@ -951,12 +951,18 @@ function sizeCanvas(){
 }
 
 /* ════════════════ 데이터 ════════════════ */
+function parseLoose(t){
+  try{ return JSON.parse(t); }catch(e){}
+  var i=t.search(/[\[{]/);
+  if(i>0){ try{ return JSON.parse(t.slice(i)); }catch(e){} }
+  throw new Error('JSON 형식 오류');
+}
 function fetchJSON(url, timeout){
   var ctl = new AbortController();
   var t = setTimeout(function(){ ctl.abort(); }, timeout||16000);
   return fetch(url, {signal:ctl.signal, cache:'no-store'}).then(function(r){
     if(!r.ok) throw new Error('HTTP '+r.status);
-    return r.json();
+    return r.text().then(parseLoose);
   }).then(function(j){ clearTimeout(t); return j; },
           function(e){ clearTimeout(t); throw e; });
 }
@@ -1046,6 +1052,7 @@ function loadYahoo(sym, tf){
   if(state.settings.proxy){
     attempts.push({label:'커스텀 프록시', url:proxyJoin(state.settings.proxy, url)});
   }
+  attempts.push({label:'프록시 D', url:'https://r.jina.ai/'+url});
   attempts.push({label:'프록시 A', url:'https://api.allorigins.win/raw?url='+encodeURIComponent(url)});
   attempts.push({label:'프록시 B', url:'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(url)});
   attempts.push({label:'프록시 C', url:'https://api.cors.lol/?url='+encodeURIComponent(url)});
