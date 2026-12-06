@@ -1052,7 +1052,6 @@ function loadYahoo(sym, tf){
   if(state.settings.proxy){
     attempts.push({label:'커스텀 프록시', url:proxyJoin(state.settings.proxy, url)});
   }
-  attempts.push({label:'프록시 D', url:'https://r.jina.ai/'+url});
   attempts.push({label:'프록시 A', url:'https://api.allorigins.win/raw?url='+encodeURIComponent(url)});
   attempts.push({label:'프록시 B', url:'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(url)});
   attempts.push({label:'프록시 C', url:'https://api.cors.lol/?url='+encodeURIComponent(url)});
