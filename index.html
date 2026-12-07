@@ -1340,7 +1340,13 @@ function streamUrl(sym, tf){
 }
 function closeLive(){
   if(wsTimer){ clearTimeout(wsTimer); wsTimer=null; }
-  if(ws){ try{ ws.onopen=ws.onmessage=ws.onerror=ws.onclose=null; ws.close(); }catch(e){} ws=null; }
+  if(ws){
+    try{ ws.onopen=ws.onmessage=ws.onerror=ws.onclose=null; }
+    catch(e){}
+    /* 1000(정상 종목 전환)으로 닫는다 — 서버 핑과 겹쳐도 콘솔 오류가 남지 않게 */
+    try{ ws.close(1000, 'switch'); }catch(e){ try{ ws.close(); }catch(e2){} }
+    ws=null;
+  }
   wsSym=''; wsTf=''; wsLivePrice=null;
 }
 function liveActive(){ return !!(ws && ws.readyState===1 && wsSym===state.symbol); }
