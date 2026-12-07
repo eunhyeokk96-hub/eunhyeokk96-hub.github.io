@@ -129,6 +129,13 @@ main{display:flex;min-height:0;min-width:0;position:relative}
 #drawCancel svg{width:12px;height:12px}
 #rsiWrap{flex:0 0 96px;position:relative;border-top:1px solid var(--line);background:var(--bg)}
 #rsiChart{position:absolute;inset:0}
+#rsiLegend{position:absolute;left:6px;top:4px;z-index:4;pointer-events:none;max-width:calc(100% - 78px);
+  background:rgba(19,23,34,.68);border:1px solid rgba(42,46,57,.75);border-radius:3px;padding:2px 6px;
+  font-size:9.5px;line-height:1.5;color:#8f96a3;backdrop-filter:blur(2px);
+  display:flex;align-items:baseline;gap:7px;white-space:nowrap;overflow:hidden}
+#rsiLegend .rl-rsi{color:#b388ff;font-weight:600}
+#rsiLegend .rl-ma{color:#f0b90b;font-weight:600}
+#rsiLegend .rl-hint{color:#5d606b;font-size:8.5px}
 
 /* floating data error */
 .datapanel{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);width:min(400px,calc(100% - 30px));
@@ -366,7 +373,7 @@ details summary{font-size:10.5px;color:#9aa0ab;cursor:pointer;margin-top:8px}
           </div>
         </div>
       </div>
-      <div id="rsiWrap" hidden><div id="rsiChart"></div></div>
+      <div id="rsiWrap" hidden><div id="rsiChart"></div><div id="rsiLegend" aria-hidden="true"></div></div>
     </div>
   </main>
 
@@ -454,6 +461,8 @@ details summary{font-size:10.5px;color:#9aa0ab;cursor:pointer;margin-top:8px}
         <label class="field"><span>주식 데이터 프록시 URL <em>권장</em></span>
           <input id="proxyUrl" placeholder="https://yahoo-proxy.내이름.workers.dev" autocomplete="off" spellcheck="false"></label>
         <p class="note">야후 파이낸스는 브라우저 직접 호출(CORS)을 막습니다. 앱이 공개 프록시 여러 개를 자동으로 시도한 뒤 안 되면 아래 주소를 씁니다. 동봉한 <b>yahoo-proxy-worker.js</b>를 Cloudflare Workers에 무료로 배포하면 미국·한국 주식이 가장 안정적으로 열립니다. <code>{url}</code> 자리표시자도 지원합니다.</p>
+        <label class="field"><span>RSI 기간 <em>기본 14 · 2–200</em></span>
+          <input id="rsiPeriod" type="number" min="2" max="200" step="1" inputmode="numeric"></label>
         <div class="row"><button class="btn" id="proxyTest">연결 테스트</button></div>
         <div class="divider"></div>
         <div class="row">
@@ -625,13 +634,15 @@ var state = {
   selected:null, pending:[], pointer:null,
   drawings:{}, watchlist:TV_SYMS.slice(), recent:[],
   indicators:{volume:true, ema20:false, ema50:true, ema100:false, ema200:false, sma20:false, sma60:false, bb:false, rsi:false},
+  rsiPeriod:14,
   settings:{proxy:'', sync:{provider:'none', gist:{token:'',id:''}, supabase:{url:'',key:'',id:'main'}, auto:true}},
   data:[], byTime:new Map(), idxByTime:new Map(), source:'', loading:false, error:'', precision:2, lastAt:0,
   manual:null, hoverTime:null, seed:{}, seedVer:0, tvMerged:false,
   at:0, dirty:true
 };
 
-var chart=null, candle=null, volSeries=null, rsiChart=null, rsiSeries=null;
+var chart=null, candle=null, volSeries=null, rsiChart=null, rsiSeries=null, rsiMaSeries=null;
+var rsiData=[], rsiMaData=[], rsiMap=new Map();
 var lineSeries = {};   // indicator key -> series | array
 var undoStack = [];
 var syncing = false;
@@ -692,7 +703,7 @@ function saveLocal(touch){
   if(touch) state.at = Date.now();
   var payload = {
     v:1, at:state.at,
-    symbol:state.symbol, tf:state.tf, log:state.log,
+    symbol:state.symbol, tf:state.tf, log:state.log, rsiPeriod:state.rsiPeriod,
     watchlist:state.watchlist, drawings:state.drawings, indicators:state.indicators, recent:state.recent,
     seed:state.seed, seedVer:state.seedVer, tvMerged:state.tvMerged,
     settings: state.settings
@@ -717,6 +728,7 @@ function loadLocal(){
     if(o.symbol) state.symbol = o.symbol;
     if(o.tf==='1D'||o.tf==='1W') state.tf=o.tf;
     if(typeof o.log==='boolean') state.log=o.log;
+    if(o.rsiPeriod) state.rsiPeriod = clamp(Math.round(+o.rsiPeriod)||14, 2, 200);
     if(o.at) state.at=o.at;
     if(o.settings){
       if(typeof o.settings.proxy==='string') state.settings.proxy=o.settings.proxy;
@@ -748,6 +760,7 @@ function cloudPayload(){
   return {
     v:1, app:'channeldesk', at:state.at,
     watchlist:state.watchlist, drawings:state.drawings, indicators:state.indicators,
+    rsiPeriod:state.rsiPeriod,
     seed:state.seed
   };
 }
@@ -757,6 +770,7 @@ function applyCloud(p){
   if(p.drawings && typeof p.drawings==='object') state.drawings=p.drawings;
   if(p.watchlist && p.watchlist.length) state.watchlist=p.watchlist;
   if(p.indicators) for(var k in p.indicators) if(k in state.indicators) state.indicators[k]=!!p.indicators[k];
+  if(p.rsiPeriod) state.rsiPeriod = clamp(Math.round(+p.rsiPeriod)||14, 2, 200);
   if(p.seed && typeof p.seed==='object') state.seed=Object.assign(state.seed||{}, p.seed);
   state.at = p.at? Number(p.at) : Date.now();
   state.selected=null; state.pending=[]; undoStack=[];
@@ -904,7 +918,7 @@ var el = {
 
 function isLog(){ return state.log; }
 var PS_LOG = 1, PS_NORMAL = 0;
-var PRICE_LINE_COLOR = '#8e96a3';   /* 현재가 실선 회색 (축 텍스트와 같은 톤) */
+var PRICE_LINE_COLOR = '#8e96a3';   /* 현재가 점선 회색 (축 텍스트와 같은 톤) */
 
 function createChart(){
   chart = LightweightCharts.createChart(el.chart, {
@@ -946,12 +960,12 @@ function createChart(){
     kineticScroll:{ touch:true, mouse:false }
   });
 
-  /* 현재가 = 마지막 봉 종가를 차트 가로 전체에 회색 실선으로 (트레이딩뷰와 같은 표시) */
+  /* 현재가 = 마지막 봉 종가를 차트 가로 전체에 회색 점선으로 (트레이딩뷰와 같은 표시) */
   candle = chart.addCandlestickSeries({
     upColor:'#26a69a', downColor:'#ef5350', borderVisible:false,
     wickUpColor:'#26a69a', wickDownColor:'#ef5350',
     priceLineVisible:true, priceLineColor:PRICE_LINE_COLOR, priceLineWidth:1,
-    priceLineStyle:LightweightCharts.LineStyle.Solid,
+    priceLineStyle:LightweightCharts.LineStyle.Dotted,
     lastValueVisible:true,
     priceFormat:{type:'price', precision:2, minMove:0.01}
   });
@@ -1241,6 +1255,7 @@ function loadSymbol(sym, opts){
   }).catch(function(e){
     state.loading=false;
     state.error = (e && e.message) || '알 수 없는 오류';
+    closeLive();
     showDataError(sym, state.error, isCrypto(sym));
     updateSourceLine();
     setStatusHint('불러오기 실패');
@@ -1291,6 +1306,7 @@ function applyData(res, opts){
   state.precision = p;
   renderHeader();
   paint();
+  startLive(state.symbol, state.tf);
   if(tvSeeded) toast('트레이딩뷰 작도 '+tvSeeded+'개 — 축소하면 전체가 보입니다');
 }
 
@@ -1299,6 +1315,9 @@ function clearChartData(){
   try{ candle.setData([]); volSeries.setData([]); }catch(e){}
   Object.keys(lineSeries).forEach(function(k){ removeIndicator(k); });
   if(rsiSeries){ try{ rsiSeries.setData([]); }catch(e){} }
+  if(rsiMaSeries){ try{ rsiMaSeries.setData([]); }catch(e){} }
+  rsiData=[]; rsiMaData=[]; rsiMap=new Map();
+  updateRsiLegend(null);
 }
 
 function decidePrecision(price){
@@ -1307,6 +1326,87 @@ function decidePrecision(price){
   if(a>=0.1) return 4;
   if(a>=0.01) return 5;
   return 8;
+}
+
+/* ════════════════ 실시간 시세 (코인 · Binance WebSocket) ════════════════
+   코인만 무료 WebSocket 이 열려 있다. data-stream.binance.vision 이 기본이고
+   막히면 stream.binance.com 으로 폴백 — 두 주소의 차단 지역이 서로 다르다. */
+var ws=null, wsSym='', wsTf='', wsTimer=null, wsDelay=1000, wsMsgs=0, wsLivePrice=null, rsiLiveAt=0;
+var WS_HOSTS = ['wss://data-stream.binance.vision', 'wss://stream.binance.com:443'];
+var wsHostIdx = 0;
+
+function streamUrl(sym, tf){
+  return WS_HOSTS[wsHostIdx]+'/ws/'+encodeURIComponent(sym.toLowerCase())+'@kline_'+(tf==='1W'?'1w':'1d');
+}
+function closeLive(){
+  if(wsTimer){ clearTimeout(wsTimer); wsTimer=null; }
+  if(ws){ try{ ws.onopen=ws.onmessage=ws.onerror=ws.onclose=null; ws.close(); }catch(e){} ws=null; }
+  wsSym=''; wsTf=''; wsLivePrice=null;
+}
+function liveActive(){ return !!(ws && ws.readyState===1 && wsSym===state.symbol); }
+function startLive(sym, tf){
+  if(wsSym===sym && wsTf===tf && (ws || wsTimer)) return;   // 이미 흐르는 스트림은 그대로 쓴다
+  closeLive();
+  if(!isCrypto(sym) || !window.WebSocket) return;
+  wsSym=sym; wsTf=tf; wsDelay=1000;
+  connectLive();
+}
+function connectLive(){
+  if(!wsSym || ws) return;
+  var sym=wsSym, tf=wsTf;
+  try{ ws=new WebSocket(streamUrl(sym,tf)); }
+  catch(e){ ws=null; scheduleLive(); return; }
+  ws.onopen=function(){
+    wsDelay=1000;
+    if(!state.loading && !state.error) updateSourceLine(state.source);
+  };
+  ws.onmessage=function(ev){
+    wsMsgs++;
+    try{
+      var m=JSON.parse(ev.data), k=m && m.k;
+      if(!k) return;
+      wsLivePrice=+k.c;
+      applyLiveBar(sym, tf, { time:Math.floor(k.t/1000), open:+k.o, high:+k.h, low:+k.l, close:+k.c, volume:+k.v });
+    }catch(e){}
+  };
+  ws.onerror=function(){ /* onclose 가 따라 온다 */ };
+  ws.onclose=function(){
+    ws=null;
+    if(wsSym===sym && wsTf===tf && !document.hidden) scheduleLive();
+  };
+}
+function scheduleLive(){
+  if(wsTimer || document.hidden || !wsSym) return;
+  wsTimer=setTimeout(function(){
+    wsTimer=null;
+    /* 같은 호스트가 반복 실패하면 다음 호스트로 돌린다 */
+    if(wsDelay>=8000) wsHostIdx=(wsHostIdx+1)%WS_HOSTS.length;
+    connectLive();
+  }, wsDelay);
+  wsDelay=Math.min(wsDelay*2, 30000);
+}
+function applyLiveBar(sym, tf, bar){
+  if(sym!==state.symbol || tf!==state.tf || !state.data.length || !candle) return;
+  var d=state.data, last=d[d.length-1];
+  if(bar.time<last.time) return;
+  if(bar.time>last.time){
+    d.push(bar);
+    state.byTime.set(bar.time,bar);
+    state.idxByTime.set(bar.time,d.length-1);
+  }else{
+    d[d.length-1]=bar;
+    state.byTime.set(bar.time,bar);
+  }
+  try{
+    candle.update(bar);
+    volSeries.update({ time:bar.time, value:bar.volume||0,
+      color: bar.close>=bar.open ? 'rgba(38,166,154,0.45)' : 'rgba(239,83,80,0.42)' });
+  }catch(e){}
+  renderHeader();
+  state.dirty=true;
+  /* RSI 재계산은 초당 수 회 이상 하지 않는다 */
+  var now=Date.now();
+  if(state.indicators.rsi && now-rsiLiveAt>2000){ rsiLiveAt=now; renderRsi(); }
 }
 
 /* ════════════════ 지표 ════════════════ */
@@ -1319,7 +1419,7 @@ var IND_DEF = {
   sma20:{label:'SMA 20', color:'#9ccc65'},
   sma60:{label:'SMA 60', color:'#80cbc4'},
   bb:{label:'볼린저 20 · 2', color:'#8e9dff'},
-  rsi:{label:'RSI 14', color:'#b388ff'}
+  rsi:{label:'RSI', color:'#b388ff'}
 };
 
 function calcSMA(data, period){
@@ -1350,13 +1450,26 @@ function calcRSI(data, period){
     if(ch>=0) gain+=ch; else loss-=ch;
   }
   var ag=gain/period, al=loss/period;
-  out.push({time:data[i].time, value: al===0?100:(100-100/(1+ag/al))});
-  for(;i<data.length;i++){
+  /* 첫 값은 period번째 봉 — 루프 후 i는 period+1이므로 인덱스를 고정해 쓴다.
+     (기존엔 data[i]에 i=period+1이 들어가 같은 시각이 두 번 push됐다) */
+  out.push({time:data[period].time, value: al===0?100:(100-100/(1+ag/al))});
+  for(i=period+1;i<data.length;i++){
     var c=data[i].close-data[i-1].close;
     var g=c>0?c:0, l=c<0?-c:0;
     ag=(ag*(period-1)+g)/period;
     al=(al*(period-1)+l)/period;
     out.push({time:data[i].time, value: al===0?100:(100-100/(1+ag/al))});
+  }
+  return out;
+}
+/* 점 배열(SMA를 RSI 값 위에 얹을 때 쓴다) */
+function calcSmaPoints(points, period){
+  var out=[], sum=0;
+  if(!points || points.length<period) return out;
+  for(var i=0;i<points.length;i++){
+    sum += points[i].value;
+    if(i>=period) sum -= points[i-period].value;
+    if(i>=period-1) out.push({time:points[i].time, value:sum/period});
   }
   return out;
 }
@@ -1437,7 +1550,7 @@ function renderIndicators(){
   if(state.indicators.rsi){
     ensureRsiChart();
     el.rsiWrap.hidden=false;
-    rsiSeries.setData(calcRSI(data,14));
+    renderRsi();
     resizeCharts();
   }else{
     el.rsiWrap.hidden=true;
@@ -1458,10 +1571,14 @@ function ensureRsiChart(){
     handleScroll:false, handleScale:false
   });
   rsiSeries = rsiChart.addLineSeries({ color:'#b388ff', lineWidth:1, priceLineVisible:false, lastValueVisible:true,
-    crosshairMarkerVisible:false, priceFormat:{type:'price',precision:0,minMove:1} });
+    crosshairMarkerVisible:false, priceFormat:{type:'price',precision:1,minMove:0.1} });
+  /* RSI 이동평균(시그널선) — 트레이딩뷰 기본 RSI에 같이 나오는 노란색 MA */
+  rsiMaSeries = rsiChart.addLineSeries({ color:'#f0b90b', lineWidth:1, priceLineVisible:false, lastValueVisible:false,
+    crosshairMarkerVisible:false, priceFormat:{type:'price',precision:1,minMove:0.1} });
   rsiSeries.createPriceLine({price:70,color:'rgba(120,123,134,0.55)',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''});
   rsiSeries.createPriceLine({price:30,color:'rgba(120,123,134,0.55)',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''});
-  if(state.data.length) rsiSeries.setData(calcRSI(state.data,14));
+  rsiSeries.createPriceLine({price:50,color:'rgba(120,123,134,0.28)',lineWidth:1,lineStyle:2,axisLabelVisible:false,title:''});
+  if(state.data.length) renderRsi();
 
   var lock=false;
   chart.timeScale().subscribeVisibleLogicalRangeChange(function(r){
@@ -1476,6 +1593,41 @@ function ensureRsiChart(){
     try{ chart.timeScale().setVisibleLogicalRange(r); }catch(e){}
     lock=false;
   });
+  /* 크로스헤어 위치의 RSI·MA 값을 좌상단 라벨에 연동 */
+  rsiChart.subscribeCrosshairMove(function(p){ updateRsiLegend(p && p.time ? p.time : null); });
+}
+
+/* RSI 패널 데이터를 기간 설정대로 다시 계산해 그린다 */
+function renderRsi(){
+  if(!rsiSeries) return;
+  rsiData = calcRSI(state.data, state.rsiPeriod);
+  rsiMaData = calcSmaPoints(rsiData, state.rsiPeriod);
+  rsiMap = new Map();
+  for(var i=0;i<rsiData.length;i++) rsiMap.set(rsiData[i].time, rsiData[i].value);
+  rsiSeries.setData(rsiData);
+  rsiMaSeries.setData(rsiMaData);
+  updateRsiLegend(state.hoverTime);
+}
+
+/* RSI 패널 좌상단 수치 — 크로스헤어를 따라가고, 없으면 마지막 값 */
+function updateRsiLegend(t){
+  var box=$('#rsiLegend');
+  if(!box) return;
+  if(!state.indicators.rsi){ box.style.display='none'; return; }
+  box.style.display='';
+  var i = (t!==undefined && t!==null) ? state.idxByTime.get(t) : undefined;
+  if(i===undefined || i===null){ t=null; }
+  function maValueAt(tt){
+    for(var j=rsiMaData.length-1;j>=0;j--){ if(rsiMaData[j].time===tt) return rsiMaData[j].value; }
+    return null;
+  }
+  var tv = (t!==null) ? (rsiMap.has(t)? rsiMap.get(t) : null)
+                      : (rsiData.length? rsiData[rsiData.length-1].value : null);
+  var mv = (t!==null) ? maValueAt(t)
+                      : (rsiMaData.length? rsiMaData[rsiMaData.length-1].value : null);
+  box.innerHTML = '<span class="rl-rsi">RSI '+state.rsiPeriod+' · '+(tv===null?'—':tv.toFixed(2))+'</span>'
+    + '<span class="rl-ma">MA '+state.rsiPeriod+' · '+(mv===null?'—':mv.toFixed(2))+'</span>'
+    + '<span class="rl-hint">70 / 30</span>';
 }
 
 /* ════════════════ 그리기 좌표 ════════════════ */
@@ -2686,20 +2838,21 @@ function updateSourceLine(msg){
   }
   var tf = state.tf==='1W'?'주봉':'일봉';
   el.sbSource.innerHTML='<b>'+state.symbol+'</b> · '+tf+' · '+state.data.length.toLocaleString('ko-KR')+'봉 · '
-    + (state.source||'—') + ' · '+fmtTime(Date.now())+' 갱신';
+    + (state.source||'—') + (liveActive()?' · <span class="ok">실시간</span>':'') + ' · '+fmtTime(Date.now())+' 갱신';
 }
 function setStatusHint(t){ el.sbHint.textContent = t||''; }
 
 function onCrosshair(param){
   if(!param || !param.time || !state.byTime.size){
-    el.sbOhlc.textContent=''; state.hoverTime=null; renderLegend(null); return;
+    el.sbOhlc.textContent=''; state.hoverTime=null; renderLegend(null); updateRsiLegend(null); return;
   }
   var b=state.byTime.get(param.time);
-  if(!b){ el.sbOhlc.textContent=''; state.hoverTime=null; renderLegend(null); return; }
+  if(!b){ el.sbOhlc.textContent=''; state.hoverTime=null; renderLegend(null); updateRsiLegend(null); return; }
   state.hoverTime=param.time;
   el.sbOhlc.innerHTML='시 <b>'+fmtPrice(b.open)+'</b> 고 <b>'+fmtPrice(b.high)+'</b> 저 <b>'+fmtPrice(b.low)
     +'</b> 종 <b>'+fmtPrice(b.close)+'</b> · 거래량 <b>'+fmtVol(b.volume)+'</b>';
   renderLegend(param.time);
+  updateRsiLegend(param.time);
 }
 
 function showDataError(sym,msg,crypto){
@@ -2865,8 +3018,9 @@ function renderIndList(){
   var box=$('#indList');
   box.innerHTML=Object.keys(IND_DEF).map(function(k){
     var v=IND_DEF[k];
+    var label = (k==='rsi') ? 'RSI '+state.rsiPeriod : v.label;
     return '<label class="indrow"><input type="checkbox" data-ind="'+k+'" '+(state.indicators[k]?'checked':'')+'>'
-      + '<i style="background:'+v.color+'"></i><span>'+v.label+'</span></label>';
+      + '<i style="background:'+v.color+'"></i><span>'+label+'</span></label>';
   }).join('');
   box.onchange=function(e){
     var k=e.target.getAttribute('data-ind');
@@ -2999,6 +3153,20 @@ function wire(){
     }).catch(function(e){ toast('실패 — '+e.message); });
   });
 
+  // RSI 기간
+  $('#rsiPeriod').value = state.rsiPeriod;
+  $('#rsiPeriod').addEventListener('change', function(e){
+    var v = clamp(Math.round(+e.target.value)||14, 2, 200);
+    e.target.value = v;
+    if(v===state.rsiPeriod) return;
+    state.rsiPeriod=v;
+    if(state.indicators.rsi) renderRsi();
+    renderIndList();
+    saveLocal(false);
+    state.dirty=true;
+    toast('RSI 기간 '+v+'로 변경');
+  });
+
   // 데이터 패널
   $('#dpRetry').addEventListener('click', function(){ loadSymbol(state.symbol,{force:true}); });
   $('#dpProxy').addEventListener('click', function(){ openModal('settingsModal'); setSetTab('data'); });
@@ -3031,6 +3199,8 @@ function wire(){
         if(o.drawings) state.drawings=o.drawings;
         if(o.watchlist) state.watchlist=o.watchlist;
         if(o.indicators) state.indicators=Object.assign(state.indicators,o.indicators);
+        if(o.rsiPeriod) state.rsiPeriod = clamp(Math.round(+o.rsiPeriod)||14, 2, 200);
+        var rp=$('#rsiPeriod'); if(rp) rp.value=state.rsiPeriod;
         if(o.settings) state.settings=Object.assign(state.settings,o.settings);
         state.selected=null;
         saveLocal(true); renderIndicators(); reanchor(); renderWatchlist(); renderHeader(); paint();
@@ -3098,6 +3268,11 @@ function wire(){
 
   window.addEventListener('resize', function(){ resizeCharts(); state.dirty=true; });
   window.addEventListener('orientationchange', function(){ setTimeout(function(){ resizeCharts(); state.dirty=true; },250); });
+  /* 화면을 숨기면 스트림을 정리하고, 돌아오면 코인이면 다시 연결한다 */
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden){ closeLive(); }
+    else if(state.data.length && !state.error && isCrypto(state.symbol)){ startLive(state.symbol, state.tf); }
+  });
 }
 
 function setSetTab(name){
@@ -3110,6 +3285,7 @@ function exportJSON(){
   var payload={
     v:1, exportedAt:new Date().toISOString(),
     drawings:state.drawings, watchlist:state.watchlist, indicators:state.indicators,
+    rsiPeriod:state.rsiPeriod,
     settings:{proxy:state.settings.proxy}
   };
   var blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
@@ -3208,6 +3384,8 @@ window.CHARTDESK = {
   resetPriceAuto:resetPriceAuto,
   priceBounds:priceBounds,
   setManualRange:setManualRange,
+  get live(){ return {sym:wsSym, tf:wsTf, open:liveActive(), msgs:wsMsgs, price:wsLivePrice, rsiData:rsiData.length, rsiMa:rsiMaData.length}; },
+  toggleRsi:function(on){ state.indicators.rsi = on===undefined? !state.indicators.rsi : !!on; renderIndicators(); return state.indicators.rsi; },
   applyPinch:applyPinch,
   priceToY:priceToY,
   logicalToX:logicalToX,
