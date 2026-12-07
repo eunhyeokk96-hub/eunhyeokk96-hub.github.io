@@ -1264,6 +1264,12 @@ function loadSymbol(sym, opts){
     if(state.symbol !== sym) return;   // 더 최근 요청이 있으면 무시
     if(!res || !res.candles || !res.candles.length) throw new Error('데이터가 비어 있습니다');
     dataCache[sym+'|'+tf] = {at:Date.now(), res:res};
+    /* 전체 기간 일봉은 한 종목당 1만 봉이 넘는다 — 오래된 캐시는 버려 모바일 메모리를 지킨다 */
+    var _ck=Object.keys(dataCache);
+    if(_ck.length>6){
+      _ck.sort(function(a,b){ return (dataCache[a].at||0)-(dataCache[b].at||0); });
+      for(var _ci=0;_ci<_ck.length-6;_ci++){ delete dataCache[_ck[_ci]]; }
+    }
     state.loading=false;
     state.error='';
     applyData(res, opts);
