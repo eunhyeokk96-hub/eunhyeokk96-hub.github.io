@@ -2022,13 +2022,34 @@ function dataPriceSpanNorm(){
   spanCacheVal=(isFinite(lo)&&isFinite(hi)&&hi>lo) ? (pNorm(hi)-pNorm(lo)) : 0;
   return spanCacheVal;
 }
+/* 보이는 봉들의 가격 범위 — 축소가 한계에 닿으면 이 범위에 맞춘다 */
+function visiblePriceRange(from,to){
+  var d=state.data||[], lo=Infinity, hi=-Infinity;
+  if(!d.length) return null;
+  var a=Math.max(0, Math.floor(from)), b=Math.min(d.length-1, Math.ceil(to));
+  for(var i=a;i<=b;i++){
+    if(d[i].low<lo) lo=d[i].low;
+    if(d[i].high>hi) hi=d[i].high;
+  }
+  if(!isFinite(lo)||!isFinite(hi)||!(hi>lo)) return null;
+  return {min:lo, max:hi};
+}
 function setManualRange(minV,maxV,keepRange){
   if(!isFinite(minV)||!isFinite(maxV)||!(maxV>minV)) return;
   if(state.log && minV<=0) minV=Math.max(1e-9, minV);
   var cap=dataPriceSpanNorm()*1.25;
   if(cap>0 && pNorm(maxV)-pNorm(minV)>cap){
-    var nMid=(pNorm(minV)+pNorm(maxV))/2;
-    minV=pDenorm(nMid-cap/2); maxV=pDenorm(nMid+cap/2);
+    /* 너무 넓게 퍼졌으면(전체 기간까지 축소) 화면 안의 봉에 맞춰준다 */
+    var vr=null, fit=null;
+    try{ vr=chart.timeScale().getVisibleLogicalRange(); }catch(e){}
+    if(vr) fit=visiblePriceRange(vr.from, vr.to);
+    if(fit){
+      var nLo=pNorm(fit.min), nHi=pNorm(fit.max), pad=(nHi-nLo)*0.06;
+      minV=pDenorm(nLo-pad); maxV=pDenorm(nHi+pad);
+    }else{
+      var nMid=(pNorm(minV)+pNorm(maxV))/2;
+      minV=pDenorm(nMid-cap/2); maxV=pDenorm(nMid+cap/2);
+    }
   }
   if(maxV-minV < Math.max(1e-9, Math.abs(maxV)*1e-7)) return;
   if(!keepRange) panRange=null;
