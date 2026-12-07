@@ -1184,8 +1184,7 @@ function loadYahoo(sym, tf){
   }
   /* r.jina.ai 는 다른 서버에서 대신 받아 CORS 를 열어주는 공개 리더 — 야후가 막힐 때 실제로 열린다 */
   attempts.push({label:'프록시 J', url:'https://r.jina.ai/'+url});
-  attempts.push({label:'프록시 A', url:'https://api.allorigins.win/raw?url='+encodeURIComponent(url)});
-  attempts.push({label:'프록시 B', url:'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(url)});
+  /* 프록시 A(allorigins)·B(codetabs)는 2026-12 기준 야후를 못 잡아 20초씩 기다리게 하므로 뺀다 */
   attempts.push({label:'프록시 C', url:'https://api.cors.lol/?url='+encodeURIComponent(url)});
   attempts.push({label:'직접 호출', url:url});
   // 지난번 성공한 경로를 먼저 시도
@@ -1198,18 +1197,33 @@ function loadYahoo(sym, tf){
     });
   }
 
-  var lastErr = null, idx=0;
+  var lastErr = null, idx=0, jinaRetry=false;
   function next(){
-    if(idx>=attempts.length) return Promise.reject(lastErr||new Error('Yahoo 데이터를 불러오지 못했습니다'));
+    if(idx>=attempts.length){
+      var msg=(lastErr&&lastErr.message)||'알 수 없는 오류';
+      var friendly=/Failed to fetch|NetworkError|abort|Load failed/i.test(msg)
+        ? '무료 프록시가 잠시 막혔습니다 — 잠시 후 다시 시도하거나 설정 → 데이터에 프록시 URL을 넣어주세요'
+        : ('데이터를 불러오지 못했습니다 ('+msg+')');
+      return Promise.reject(new Error(friendly));
+    }
     var a=attempts[idx++];
     /* 전체 기간 일봉은 1MB 를 넘는다(^IXIC 1.4MB) — 프록시가 붙는 만큼 넉넉히 기다린다 */
-    return fetchJSON(a.url, 22000).then(function(j){
+    var wait = (a.label==='프록시 J' && jinaRetry) ? 14000 : 22000;
+    return fetchJSON(a.url, wait).then(function(j){
       var daily = parseYahoo(j, sym);
       if(!daily.length) throw new Error('빈 응답');
       if(state.settings.proxyHint!==a.label){ state.settings.proxyHint=a.label; }
       var candles = tf==='1W' ? weeklyFromDaily(daily) : daily;
       return { candles:candles, source:'Yahoo · '+a.label, symbol:sym, proxied:a.label!=='직접 호출' };
-    }).catch(function(e){ lastErr=e; return next(); });
+    }).catch(function(e){
+      lastErr=e;
+      /* 공개 프록시(J)는 가끔 429·순간 오류를 낸다 — 같은 주소로 한 번 더 */
+      if(a.label==='프록시 J' && !jinaRetry){
+        jinaRetry=true; idx--;
+        return new Promise(function(r){ setTimeout(r, 900); }).then(next);
+      }
+      return next();
+    });
   }
   return next();
 }
@@ -1233,8 +1247,10 @@ function loadSymbol(sym, opts){
 
   var tf = state.tf;
   var cached = dataCache[sym+'|'+tf];
+  /* 주식은 한 번 받은 봉을 5분 재사용 — 공개 프록시 호출을 줄인다(코인은 실시간 스트림이 따로 있다) */
+  var ttl = isCrypto(sym) ? 60000 : 300000;
   var p;
-  if(cached && !opts.force && Date.now()-cached.at < 60000){
+  if(cached && !opts.force && Date.now()-cached.at < ttl){
     p = Promise.resolve(cached.res);
   }else if(/^KRW-/.test(sym)){
     p = loadUpbit(sym, tf);
@@ -1991,9 +2007,29 @@ function autoscaleProvider(original){
   }
   return original();
 }
+/* 전체 기간(수십 년) 데이터에서 로그 스케일로 계속 축소하면 가격 범위가 1e29 까지 폭발했다.
+   데이터 자체의 범위를 기준으로 넓이를 제한한다. */
+var spanCacheData=null, spanCacheVal=0;
+function dataPriceSpanNorm(){
+  var d=state.data||[];
+  if(spanCacheData===d) return spanCacheVal;
+  var lo=Infinity, hi=-Infinity;
+  for(var i=0;i<d.length;i++){
+    if(d[i].low<lo) lo=d[i].low;
+    if(d[i].high>hi) hi=d[i].high;
+  }
+  spanCacheData=d;
+  spanCacheVal=(isFinite(lo)&&isFinite(hi)&&hi>lo) ? (pNorm(hi)-pNorm(lo)) : 0;
+  return spanCacheVal;
+}
 function setManualRange(minV,maxV,keepRange){
   if(!isFinite(minV)||!isFinite(maxV)||!(maxV>minV)) return;
   if(state.log && minV<=0) minV=Math.max(1e-9, minV);
+  var cap=dataPriceSpanNorm()*2;
+  if(cap>0 && pNorm(maxV)-pNorm(minV)>cap){
+    var nMid=(pNorm(minV)+pNorm(maxV))/2;
+    minV=pDenorm(nMid-cap/2); maxV=pDenorm(nMid+cap/2);
+  }
   if(maxV-minV < Math.max(1e-9, Math.abs(maxV)*1e-7)) return;
   if(!keepRange) panRange=null;
   state.manual={min:minV,max:maxV};
@@ -2040,6 +2076,17 @@ function fitView(quiet){
   state.dirty=true;
   if(!quiet) toast('화면 맞춤');
 }
+/* 시간축이 봉 밖으로 완전히 밀려나 빈 화면이 되지 않게 범위를 잡아준다 */
+function clampTimeRange(from,to){
+  var n=state.data.length;
+  if(!n||!isFinite(from)||!isFinite(to)||to<=from) return null;
+  var pad=Math.max(20, Math.round(n*0.1));
+  var lo=-pad, hi=n+ROFFSET+pad, span=to-from;
+  if(span>hi-lo){ var c=(from+to)/2; from=c-(hi-lo)/2; to=c+(hi-lo)/2; }
+  if(from<lo){ to+=lo-from; from=lo; }
+  if(to>hi){ from-=to-hi; to=hi; }
+  return {from:from, to:to};
+}
 /* 키보드: ↑↓ 가격축 이동, ←→ 시간축 이동, +/- 확대축소, 0 화면 맞춤 */
 function shiftPriceAxis(frac){
   if(!candle) return;
@@ -2057,7 +2104,8 @@ function zoomAtCenter(k){
   try{ vr=chart.timeScale().getVisibleLogicalRange(); }catch(e){}
   if(!pb||!vr) return;
   var mid=(vr.from+vr.to)/2, half=(vr.to-vr.from)*k/2;
-  try{ chart.timeScale().setVisibleLogicalRange({from:mid-half, to:mid+half}); }catch(e){}
+  var cr=clampTimeRange(mid-half, mid+half);
+  if(cr){ try{ chart.timeScale().setVisibleLogicalRange(cr); }catch(e){} }
   var nMid=(pNorm(pb.max)+pNorm(pb.min))/2, nHalf=(pNorm(pb.max)-pNorm(pb.min))*k/2;
   setManualRange(pDenorm(nMid-nHalf), pDenorm(nMid+nHalf));
   state.dirty=true;
@@ -2133,10 +2181,11 @@ function applyPinch(t1,t2){
   var spanT=(pinch.to0-pinch.from0)/kx;
   var shiftX=(mx-pinch.mx0)*spanT/pinch.w;   /* 손가락을 오른쪽으로 → 과거로 이동 */
   try{
-    chart.timeScale().setVisibleLogicalRange({
-      from: pinch.aLogical-(pinch.aLogical-pinch.from0)/kx-shiftX,
-      to:   pinch.aLogical+(pinch.to0-pinch.aLogical)/kx-shiftX
-    });
+    var crp=clampTimeRange(
+      pinch.aLogical-(pinch.aLogical-pinch.from0)/kx-shiftX,
+      pinch.aLogical+(pinch.to0-pinch.aLogical)/kx-shiftX
+    );
+    if(crp) chart.timeScale().setVisibleLogicalRange(crp);
   }catch(e){}
   var spanP=(pinch.max0-pinch.min0)/ky;
   var nA=pNorm(pinch.aPrice), nMax=pNorm(pinch.max0), nMin=pNorm(pinch.min0);
