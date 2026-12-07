@@ -1128,8 +1128,11 @@ function loadUpbit(sym, tf){
 }
 
 function yahooURL(sym){
+  /* 상장 이후 전체 일봉. range=max 는 interval=1d 를 무시하고 분기봉(AMD 170봉)만 주므로
+     period1=0 + period2=지금 으로 요청한다 — AMD 1980, ^KS11 1996, 005930.KS 2000 부터 온다 */
+  var now = Math.floor(Date.now()/1000);
   return 'https://query2.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(sym)
-    + '?interval=1d&range=10y&includePrePost=false&events=div%2Csplits';
+    + '?interval=1d&period1=0&period2='+now+'&includePrePost=false&events=div%2Csplits';
 }
 
 function parseYahoo(j, sym){
@@ -1199,7 +1202,8 @@ function loadYahoo(sym, tf){
   function next(){
     if(idx>=attempts.length) return Promise.reject(lastErr||new Error('Yahoo 데이터를 불러오지 못했습니다'));
     var a=attempts[idx++];
-    return fetchJSON(a.url, 12000).then(function(j){
+    /* 전체 기간 일봉은 1MB 를 넘는다(^IXIC 1.4MB) — 프록시가 붙는 만큼 넉넉히 기다린다 */
+    return fetchJSON(a.url, 22000).then(function(j){
       var daily = parseYahoo(j, sym);
       if(!daily.length) throw new Error('빈 응답');
       if(state.settings.proxyHint!==a.label){ state.settings.proxyHint=a.label; }
