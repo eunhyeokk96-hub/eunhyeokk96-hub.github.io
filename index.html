@@ -1129,10 +1129,11 @@ function loadUpbit(sym, tf){
 
 function yahooURL(sym){
   /* 상장 이후 전체 일봉. range=max 는 interval=1d 를 무시하고 분기봉(AMD 170봉)만 주므로
-     period1=0 + period2=지금 으로 요청한다 — AMD 1980, ^KS11 1996, 005930.KS 2000 부터 온다 */
-  var now = Math.floor(Date.now()/1000);
+     period1=0 + period2=지금 으로 요청한다 — AMD 1980, ^KS11 1996, 005930.KS 2000 부터 온다.
+     period2 는 한 시간 단위로 올림해 고정 — 같은 시간대 요청은 URL 이 같아 프록시 캐시를 재사용한다. */
+  var end = Math.ceil(Math.floor(Date.now()/1000)/3600)*3600;
   return 'https://query2.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(sym)
-    + '?interval=1d&period1=0&period2='+now+'&includePrePost=false&events=div%2Csplits';
+    + '?interval=1d&period1=0&period2='+end+'&includePrePost=false&events=div%2Csplits';
 }
 
 function parseYahoo(j, sym){
