@@ -1198,7 +1198,7 @@ function loadYahoo(sym, tf){
     });
   }
 
-  var lastErr = null, idx=0, jinaRetry=false;
+  var lastErr = null, idx=0, jinaTries=0;
   function next(){
     if(idx>=attempts.length){
       var msg=(lastErr&&lastErr.message)||'알 수 없는 오류';
@@ -1209,19 +1209,19 @@ function loadYahoo(sym, tf){
     }
     var a=attempts[idx++];
     /* 전체 기간 일봉은 1MB 를 넘는다(^IXIC 1.4MB) — 프록시가 붙는 만큼 넉넉히 기다린다 */
-    var wait = (a.label==='프록시 J' && jinaRetry) ? 14000 : 22000;
+    var wait = (a.label==='프록시 J' && jinaTries>0) ? 14000 : 22000;
     return fetchJSON(a.url, wait).then(function(j){
       var daily = parseYahoo(j, sym);
       if(!daily.length) throw new Error('빈 응답');
       if(state.settings.proxyHint!==a.label){ state.settings.proxyHint=a.label; }
       var candles = tf==='1W' ? weeklyFromDaily(daily) : daily;
-      return { candles:candles, source:'Yahoo · '+a.label, symbol:sym, proxied:a.label!=='직접 호출' };
+      return { candles:candles, daily:daily, source:'Yahoo · '+a.label, symbol:sym, proxied:a.label!=='직접 호출' };
     }).catch(function(e){
       lastErr=e;
-      /* 공개 프록시(J)는 가끔 429·순간 오류를 낸다 — 같은 주소로 한 번 더 */
-      if(a.label==='프록시 J' && !jinaRetry){
-        jinaRetry=true; idx--;
-        return new Promise(function(r){ setTimeout(r, 900); }).then(next);
+      /* 공개 프록시(J)는 429·순간 오류를 낸다 — 같은 주소(한 시간 고정)로 조금 기다렸다 다시 */
+      if(a.label==='프록시 J' && jinaTries<2){
+        jinaTries++; idx--;
+        return new Promise(function(r){ setTimeout(r, jinaTries===1?900:2500); }).then(next);
       }
       return next();
     });
@@ -1247,12 +1247,16 @@ function loadSymbol(sym, opts){
   setStatusHint('불러오는 중…');
 
   var tf = state.tf;
-  var cached = dataCache[sym+'|'+tf];
   /* 주식은 한 번 받은 봉을 5분 재사용 — 공개 프록시 호출을 줄인다(코인은 실시간 스트림이 따로 있다) */
   var ttl = isCrypto(sym) ? 60000 : 300000;
+  var cached = dataCache[sym+'|'+tf];
   var p;
   if(cached && !opts.force && Date.now()-cached.at < ttl){
     p = Promise.resolve(cached.res);
+  }else if(tf==='1W' && !isCrypto(sym) && dataCache[sym+'|1D'] && Date.now()-dataCache[sym+'|1D'].at < ttl){
+    /* 일봉을 이미 받아뒀으면 주봉은 그걸로 만든다 — 프록시를 한 번 더 부르지 않는다 */
+    var dres = dataCache[sym+'|1D'].res;
+    p = Promise.resolve({ candles:weeklyFromDaily(dres.candles), source:(dres.source||'Yahoo')+' · 일봉 변환', symbol:sym, proxied:dres.proxied });
   }else if(/^KRW-/.test(sym)){
     p = loadUpbit(sym, tf);
   }else if(isCrypto(sym)){
@@ -1265,11 +1269,15 @@ function loadSymbol(sym, opts){
     if(state.symbol !== sym) return;   // 더 최근 요청이 있으면 무시
     if(!res || !res.candles || !res.candles.length) throw new Error('데이터가 비어 있습니다');
     dataCache[sym+'|'+tf] = {at:Date.now(), res:res};
+    /* 주봉을 받았어도 일봉을 따로 쟁여 둔다 — 1D↔1W 를 오가도 다시 부르지 않게 */
+    if(res.daily && res.daily!==res.candles){
+      dataCache[sym+'|1D'] = {at:Date.now(), res:{candles:res.daily, daily:res.daily, source:res.source, symbol:sym, proxied:res.proxied}};
+    }
     /* 전체 기간 일봉은 한 종목당 1만 봉이 넘는다 — 오래된 캐시는 버려 모바일 메모리를 지킨다 */
     var _ck=Object.keys(dataCache);
-    if(_ck.length>6){
+    if(_ck.length>8){
       _ck.sort(function(a,b){ return (dataCache[a].at||0)-(dataCache[b].at||0); });
-      for(var _ci=0;_ci<_ck.length-6;_ci++){ delete dataCache[_ck[_ci]]; }
+      for(var _ci=0;_ci<_ck.length-8;_ci++){ delete dataCache[_ck[_ci]]; }
     }
     state.loading=false;
     state.error='';
