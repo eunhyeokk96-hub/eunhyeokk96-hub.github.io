@@ -2025,7 +2025,7 @@ function dataPriceSpanNorm(){
 function setManualRange(minV,maxV,keepRange){
   if(!isFinite(minV)||!isFinite(maxV)||!(maxV>minV)) return;
   if(state.log && minV<=0) minV=Math.max(1e-9, minV);
-  var cap=dataPriceSpanNorm()*2;
+  var cap=dataPriceSpanNorm()*1.25;
   if(cap>0 && pNorm(maxV)-pNorm(minV)>cap){
     var nMid=(pNorm(minV)+pNorm(maxV))/2;
     minV=pDenorm(nMid-cap/2); maxV=pDenorm(nMid+cap/2);
