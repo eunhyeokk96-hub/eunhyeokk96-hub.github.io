@@ -3062,6 +3062,10 @@ function updateSourceLine(msg){
 function setStatusHint(t){ el.sbHint.textContent = t||''; }
 
 function onCrosshair(param){
+  /* 우리 오버레이 십자선(xh)이 떠 있으면 네이티브 이벤트는 무시한다.
+     손을 떼는 순간 lightweight-charts 가 time:null 이벤트를 보내 범례를 마지막 봉으로
+     되돌리기 때문에, 고정된 십자선의 범례가 풀리는 원인이었다. */
+  if(xh.on) return;
   if(!param || !param.time || !state.byTime.size){
     el.sbOhlc.textContent=''; state.hoverTime=null; renderLegend(null); updateRsiLegend(null); return;
   }
