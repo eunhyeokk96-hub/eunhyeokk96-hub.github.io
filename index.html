@@ -684,6 +684,11 @@ function fmtTime(ts){
   var d=new Date(ts);
   return pad(d.getHours())+':'+pad(d.getMinutes());
 }
+/* 십자선 하단 축 배지용 날짜 — 봉 시각은 UTC 기준(바이낸스·야후 일봉) */
+function fmtBarDate(t){
+  var d=new Date(t*1000);
+  return d.getUTCFullYear()+'. '+pad(d.getUTCMonth()+1)+'. '+pad(d.getUTCDate())+'.';
+}
 var toastTimer=null;
 function toast(msg){
   var el=$('#toast'); el.textContent=msg; el.classList.add('on');
@@ -927,10 +932,12 @@ function createChart(){
     layout:{ background:{type:'solid', color:'#131722'}, textColor:'#9aa0ab', fontSize:11,
       fontFamily:FONT, attributionLogo:false },
     grid:{ vertLines:{color:'rgba(42,46,57,0.5)'}, horzLines:{color:'rgba(42,46,57,0.5)'} },
+    /* 십자선은 #draw 오버레이에 직접 그린다(봉에 스냅되지 않는 자유 위치 + 축 배지).
+       네이티브 십자선은 선·라벨을 숨겨 겹치지 않게만 둔다. */
     crosshair:{
       mode:0,
-      vertLine:{color:'#4c525e', width:1, style:2, labelBackgroundColor:'#363a45'},
-      horzLine:{color:'#4c525e', width:1, style:2, labelBackgroundColor:'#363a45'}
+      vertLine:{visible:false, labelVisible:false, color:'transparent', width:1, style:2},
+      horzLine:{visible:false, labelVisible:false, color:'transparent', width:1, style:2}
     },
     rightPriceScale:{
       borderColor:'#2a2e39', entireTextOnly:true,
@@ -1241,6 +1248,7 @@ function loadSymbol(sym, opts){
   if(chart && sym!==prevSym){
     clearChartData();
     state.selected=null;
+    stopInspect();   /* 종목이 바뀌면 십자선은 접는다 */
     renderHeader(); paint();
   }
   updateSourceLine('불러오는 중…');
@@ -1874,6 +1882,9 @@ function paint(){
     var s=screenOf(last);
     if(s) drawDot(ctx, s.x, s.y, state.color);
   }
+
+  /* 십자선은 작도 위에 그린다 */
+  drawCrosshair(ctx, P);
 }
 
 function roundRect(ctx,x,y,w,h,r){
@@ -2159,6 +2170,9 @@ function renderLegend(t){
 /* ════════════════ 두 손가락 제스처 · 가격축 드래그 ════════════════ */
 var pinch=null, axisDrag=null, tapInfo=null, lastTap=null, pinchActive=false;
 var holdTimer=null, inspectOn=false;
+/* 십자선 상태 — xh.on 이면 #draw 캔버스에 점선·가격 배지·날짜 배지를 직접 그린다.
+   xh.x/xh.y 는 손가락/커서의 실제 위치(px)이고, 마그넷이 켜졌을 때만 봉에 스냅한다. */
+var xh = {on:false, x:0, y:0, lastI:null, fromHold:false};
 var IS_COARSE = (function(){
   try{ return window.matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window); }catch(e){ return false; }
 })();
@@ -2317,37 +2331,133 @@ function endBodyPan(){
 function cancelBodyPan(){ flingId++; bodyPan=null; panArm=null; }
 
 function clearHold(){ if(holdTimer){ clearTimeout(holdTimer); holdTimer=null; } }
+function hideCrosshair(){
+  xh.on=false; xh.lastI=null;
+  if(el.sbOhlc) el.sbOhlc.textContent='';
+  if(state.hoverTime!==null){ state.hoverTime=null; renderLegend(null); updateRsiLegend(null); }
+  state.dirty=true;
+}
 function clearCrosshair(){
   try{ if(chart) chart.clearCrosshairPosition(); }catch(e){}
-  if(state.hoverTime!==null){ state.hoverTime=null; renderLegend(null); state.dirty=true; }
+  hideCrosshair();
 }
 function stopInspect(){
   if(!inspectOn) return;
-  inspectOn=false; tapInfo=null;
-  try{ if(chart) chart.clearCrosshairPosition(); }catch(e){}
-  state.hoverTime=null; renderLegend(null); state.dirty=true;
+  inspectOn=false; xh.fromHold=false; tapInfo=null;
+  clearCrosshair();
 }
-/* 손가락을 대고 있으면 그 봉의 시·고·저·종을 범례에 고정한다(터치에서 봉 짚기) */
+
+/* ── 십자선 오버레이 ──────────────────────────────────────────────
+   lightweight-charts 의 setCrosshairPosition(price, time, series) 는 시리즈(봉)에
+   스냅되기 때문에 손가락을 따라 자유롭게 움직이지 않는다. 그래서 트레이딩뷰처럼
+   #draw 캔버스에 점선 + 우측 가격 배지 + 하단 날짜 배지를 직접 그리고,
+   state.magnet 이 켜져 있을 때만 봉의 X·시·고·저·종에 붙인다. */
+var XH_COLOR='#9598a1';
+function xhSnap(){
+  var P=paneSize(), d=state.data;
+  var x=clamp(xh.x, 0, P.w), y=clamp(xh.y, 0, P.h);
+  var lg=d.length ? xToLogical(x) : null, i=null;
+  if(lg!==null && d.length) i=clamp(Math.round(lg), 0, d.length-1);
+  if(state.magnet && i!==null){
+    var sx=logicalToX(i);
+    if(sx!==null) x=sx;
+    var bar=d[i], cands=[bar.open,bar.high,bar.low,bar.close], best=null;
+    for(var k=0;k<cands.length;k++){
+      var yy=priceToY(cands[k]);
+      if(yy===null) continue;
+      var dd=Math.abs(yy-y);
+      if(!best || dd<best.dd) best={dd:dd, y:yy};
+    }
+    if(best) y=best.y;
+  }
+  return {x:x, y:y, i:i};
+}
+/* 십자선이 가리키는 봉의 시·고·저·종을 범례·상태줄·RSI 에 표시 */
+function updateXhLegend(){
+  var s=xhSnap();
+  var bar=(s.i===null?null:state.data[s.i]);
+  var t=bar?bar.time:null;
+  state.hoverTime=t;
+  renderLegend(t);
+  updateRsiLegend(t);
+  if(el.sbOhlc){
+    el.sbOhlc.innerHTML = bar
+      ? '시 <b>'+fmtPrice(bar.open)+'</b> 고 <b>'+fmtPrice(bar.high)+'</b> 저 <b>'+fmtPrice(bar.low)
+        +'</b> 종 <b>'+fmtPrice(bar.close)+'</b> · 거래량 <b>'+fmtVol(bar.volume)+'</b>'
+      : '';
+  }
+}
+function xhBadge(ctx, x, y, text){
+  ctx.font='600 10px '+FONT;
+  var w=ctx.measureText(text).width+12, h=16;
+  ctx.fillStyle='#4c525e';
+  roundRect(ctx, x, y, w, h, 2);
+  ctx.fill();
+  ctx.fillStyle='#ffffff';
+  ctx.textBaseline='middle';
+  ctx.textAlign='center';
+  ctx.fillText(text, x+w/2, y+h/2+0.5);
+  return w;
+}
+function drawCrosshair(ctx, P){
+  if(!xh.on || !state.data.length) return;
+  var s=xhSnap();
+  if(s.i!==xh.lastI){ xh.lastI=s.i; updateXhLegend(); }
+  var x=Math.round(s.x)+0.5, y=Math.round(s.y)+0.5;
+  ctx.save();
+  ctx.strokeStyle=XH_COLOR;
+  ctx.lineWidth=1;
+  ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(P.w, y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, P.h); ctx.stroke();
+  ctx.restore();
+
+  /* 우측 가격축 배지 — 십자선의 실제 Y 위치 가격 */
+  var price=yToPrice(clamp(s.y, 0, P.h));
+  if(price!==null){
+    var scaleW=chart.priceScale('right').width();
+    var ptxt=fmtPrice(price);
+    ctx.save();
+    ctx.font='600 10px '+FONT;
+    var pw=Math.max(scaleW-2, ctx.measureText(ptxt).width+12), ph=17;
+    var py=clamp(s.y-ph/2, 0, Math.max(0,P.h-ph));
+    xhBadge(ctx, P.w+1, py, ptxt);
+    ctx.restore();
+  }
+
+  /* 하단 시간축 배지 — 십자선이 가리키는 봉의 날짜 */
+  if(s.i!==null){
+    var bar=state.data[s.i];
+    if(bar){
+      var dtxt=fmtBarDate(bar.time);
+      var tsH=20;
+      try{ tsH=chart.timeScale().height(); }catch(e){}
+      ctx.save();
+      ctx.font='600 10px '+FONT;
+      var dw=ctx.measureText(dtxt).width+12;
+      var dx=clamp(s.x-dw/2, 0, Math.max(0,P.w-dw));
+      var dh=Math.max(14, Math.min(tsH-4, 18));
+      var dy=P.h+Math.max(0,(tsH-dh)/2);
+      xhBadge(ctx, dx, dy, dtxt);
+      ctx.restore();
+    }
+  }
+}
+/* 손가락·커서 위치에 십자선을 세운다. 화면 밖으로 나가면 끝에 붙는다. */
 function applyInspectAt(p){
   if(!state.data.length) return;
   var P=paneSize();
-  if(p.x>P.w || p.y>P.h || p.x<0 || p.y<0) return;
-  var lg=xToLogical(p.x);
-  if(lg===null) return;
-  var i=clamp(Math.round(lg), 0, state.data.length-1);
-  var bar=state.data[i];
-  if(!bar) return;
-  var time=bar.time;
-  var price=yToPrice(clamp(p.y,0,P.h));
-  if(price===null) price=bar.close;
-  try{ chart.setCrosshairPosition(price, time, candle); }catch(e){}
-  state.hoverTime=time;
-  renderLegend(time);
+  xh.on=true;
+  xh.x=clamp(p.x, 0, P.w);
+  xh.y=clamp(p.y, 0, P.h);
+  updateXhLegend();
+  state.dirty=true;
 }
 function startInspect(t){
   var p=tPos(t), P=paneSize();
   if(p.x>P.w || p.y>P.h || p.x<0 || p.y<0) return;
   inspectOn=true;
+  xh.fromHold=true;   /* 방금 롱프레스로 켠 십자선 — 손을 떼도 유지 */
   applyInspectAt(p);
   try{ if(navigator.vibrate) navigator.vibrate(8); }catch(e){}
 }
@@ -2371,7 +2481,18 @@ function onTouchStart(e){
     tapInfo={x:p.x, y:p.y, t:Date.now(), moved:false};
     if(!axisDrag && state.tool==='cursor'){
       var a=beginAxisDrag(t);
-      if(a){ axisDrag=a; hideIndPop(); clearCrosshair(); e.preventDefault(); e.stopPropagation(); }
+      if(a){
+        stopInspect();   /* 우측 가격축 드래그를 시작하면 십자선은 끈다 */
+        axisDrag=a; hideIndPop(); clearCrosshair(); e.preventDefault(); e.stopPropagation();
+        return;
+      }
+    }
+    /* 십자선이 떠 있는 상태 — 누른 곳으로 옮기고, 드래그로 따라 움직인다.
+       가볍게 톡 치면(touchend) 해제되고, 팬·롱프레스는 관여하지 않는다. */
+    if(inspectOn){
+      applyInspectAt(p);
+      e.preventDefault(); e.stopPropagation();
+      return;
     }
     if(!axisDrag && state.tool==='cursor'){
       clearHold();
@@ -2428,7 +2549,16 @@ function onTouchEnd(e){
   var wasAxis=!!axisDrag;
   if(pinch && e.touches.length<2) pinch=null;
   if(axisDrag && e.touches.length===0){ axisDrag=null; }
-  if(inspectOn){ stopInspect(); return; }
+  if(inspectOn){
+    /* 롱프레스로 켠 직후의 손 떼기는 무시하고(십자선 유지), 그 뒤의 가벼운 탭에서만 해제 */
+    var fromHold=xh.fromHold; xh.fromHold=false;
+    var tapped = !!(tapInfo && !tapInfo.moved) && !fromHold && !wasPinch && !wasAxis;
+    if(e.touches.length===0){
+      if(tapped) stopInspect();
+      tapInfo=null; pinchActive=false; lastTap=null;
+    }
+    return;
+  }
   if(e.touches.length===0){
     if(wasPinch || wasAxis) clearCrosshair();
     var t=e.changedTouches && e.changedTouches[0];
@@ -2480,7 +2610,7 @@ function hitTest(x,y,touch){
 
 function onDown(e){
   if(e.pointerType==='mouse' && e.button!==0) return;
-  if(e.pointerType==='mouse'){ flingId++; panRange=null; }
+  if(e.pointerType==='mouse'){ flingId++; panRange=null; hideCrosshair(); }
   if(pinchActive) return;
   if(e.target && e.target.closest && e.target.closest('#drawCancel')) return;
   var pos=evPos(e);
@@ -2552,6 +2682,12 @@ function onMove(e){
     if(drag && drag.mode==='new'){
       if(Math.hypot(pos.x-drag.x,pos.y-drag.y)>6) drag.moved=true;
     }
+    /* 작도 중에도 마우스에는 십자선을 보여준다(마그넷이 켜져 있으면 봉에 스냅) */
+    if(e.pointerType==='mouse'){
+      var P3=paneSize();
+      if(pos.x<0 || pos.y<0 || pos.x>P3.w || pos.y>P3.h) hideCrosshair();
+      else applyInspectAt(pos);
+    }
     return;
   }
 
@@ -2592,6 +2728,13 @@ function onMove(e){
   if(panArm && e.pointerType==='mouse'){
     if(!bodyPan && Math.abs(pos.y-panArm.y0)>3) bodyPan=panArm;
     if(bodyPan) applyBodyPan(pos);
+    return;
+  }
+  /* PC 마우스 호버 십자선 — 네이티브 대신 우리 오버레이로 그린다 */
+  if(e.pointerType==='mouse' && state.tool==='cursor'){
+    var P2=paneSize();
+    if(pos.x<0 || pos.y<0 || pos.x>P2.w || pos.y>P2.h){ if(xh.on && !inspectOn) hideCrosshair(); }
+    else applyInspectAt(pos);
   }
 }
 
@@ -2835,6 +2978,7 @@ function toggleMagnet(){
 function setTool(id){
   state.tool=id;
   state.pending=[]; state.pointer=null;
+  if(id!=='cursor') stopInspect();   /* 작도 도구를 고르면 십자선은 내린다 */
   state.dirty=true;
   updateToolUI();
 }
@@ -3291,6 +3435,10 @@ function wire(){
   el.wrap.addEventListener('pointermove', onMove, true);
   el.wrap.addEventListener('pointerup', onUp, true);
   el.wrap.addEventListener('pointercancel', onUp, true);
+  /* 마우스가 차트 밖으로 나가면 십자선을 지운다 */
+  el.wrap.addEventListener('pointerleave', function(e){
+    if(e.pointerType==='mouse' && !inspectOn && !drag && !bodyPan) hideCrosshair();
+  });
   el.wrap.addEventListener('contextmenu', function(e){ e.preventDefault(); });
   /* 데스크톱: 가격축 더블클릭 → 자동 맞춤, 본문 더블클릭 → 화면 맞춤(시간+가격) */
   el.wrap.addEventListener('dblclick', function(e){
@@ -3474,6 +3622,9 @@ window.CHARTDESK = {
     });
   },
   get gesture(){ return {pinch:!!pinch, axis:!!axisDrag, active:pinchActive, tap:!!tapInfo, pan:!!bodyPan, armed:!!panArm, panN:panN, inspect:inspectOn, hold:!!holdTimer}; },
+  get crosshair(){ var s=(xh.on?xhSnap():null); return {on:xh.on, x:xh.x, y:xh.y, fromHold:xh.fromHold, inspect:inspectOn, magnet:state.magnet,
+    snap:s?{x:s.x, y:s.y, i:s.i, price:(s.y!==null?yToPrice(s.y):null)}:null, time:(s&&s.i!==null?state.data[s.i].time:null)}; },
+  inspectAt:function(x,y){ applyInspectAt({x:x, y:y}); return this.crosshair; },
   get manual(){ return state.manual; },
   addTestChannel:function(p1,p2,p3){
     ensureDrawList().push({id:uid(),type:'channel',
